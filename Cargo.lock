@@ -3518,7 +3518,7 @@ dependencies = [
 [[package]]
 name = "nekocord"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekocord#ef4594bfd98a93ffa89919414aba3858e68e5285"
+source = "git+https://github.com/Nekozuki0509/nekocord#8f2e791c4d251b87b841b03ca9205d7eb24d3abb"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
