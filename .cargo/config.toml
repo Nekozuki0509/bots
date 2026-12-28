@@ -1,2 +1,6 @@
 [build]
 target-dir = "target"
+[net]
+git-fetch-with-cli = true
+[alias]
+pi = "zigbuild --release --target aarch64-unknown-linux-musl"

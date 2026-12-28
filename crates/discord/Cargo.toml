@@ -8,7 +8,7 @@ anyhow.workspace = true
 dotenv.workspace = true
 tokio.workspace = true
 
-serenity.workspace = true
-songbird.workspace = true
+nekobus.workspace = true
+nekocord.workspace = true
 
 common.workspace = true

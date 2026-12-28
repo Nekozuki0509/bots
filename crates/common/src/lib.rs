@@ -1,2 +1,2 @@
-pub mod nats;
-pub mod structs;
+pub mod bus;
+pub mod service;

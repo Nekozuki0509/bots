@@ -10,17 +10,13 @@ members = ["crates/*"]
 [workspace.dependencies]
 anyhow = "1.0.105"
 dotenv = "0.15.0"
-tokio = { version = "1.54.1", features = ["full"] }
 serde = { version = "1.0.229", features = ["derive"] }
-bytes = "1.12.2"
+tokio = { version = "1.54.1", features = ["full"] }
+strum = { version = "0.28.0", features = ["derive"] }
 
-async-nats = "0.53.0"
-futures = "0.3.34"
-postcard = { version = "1", features = ["alloc"] }
-
-surrealdb = "4.0.1"
-
-serenity = "0.12.5"
-songbird = "0.6.1"
+nekobus = { git = "https://github.com/Nekozuki0509/nekobus" }
+nekobus-state = { git = "https://github.com/Nekozuki0509/nekobus" }
+nekobus-db = { git = "https://github.com/Nekozuki0509/nekobus" }
+nekocord = { git = "https://github.com/Nekozuki0509/nekocord", default-features = false }
 
 common = { path = "crates/common" }
