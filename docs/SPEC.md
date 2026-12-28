@@ -1,6 +1,6 @@
 # bots 構成仕様書
 
-2026-12-28 時点。`bots`(`3cea29f`)、`nekobus`(`28c4594`)、`nekocord`(`faf9c25`)と、これまでの議論をもとにした。
+2026-12-28 時点。`bots`(`3cea29f`)、`nekobus`(`f2ffc06`)、`nekocord`(`faf9c25`)と、これまでの議論をもとにした。
 「**案**」と付けた箇所は、この仕様書で提案する内容で、まだ決定していない。
 
 ## 1. 全体像
@@ -44,7 +44,7 @@ bots/
 
 ```text
 <module> ─→ common, nekocord, nekobus, nekobus-db, nekobus-state
-discord  ─→ nekocord, nekobus
+discord  ─→ common, nekocord, nekobus
 common   ─→ nekobus, serde, strum(Discord の型を渡すなら nekocord も)
 ```
 
@@ -59,7 +59,7 @@ common   ─→ nekobus, serde, strum(Discord の型を渡すなら nekocord も
 
 ```text
 common/src/
-├─ lib.rs
+├─ lib.rs          NATS 上の名前の先頭 `PREFIX`(`bots`)
 ├─ service.rs      サービスの一覧(enum `Service`)
 ├─ types.rs        持ち主のいない共通の型(必要になったら作る)
 └─ <module>.rs     そのモジュールが受け付ける要求と、出すイベント
@@ -102,7 +102,7 @@ Discord との接続だけを担当する。機能の処理は書かない。
 | 項目 | 内容 |
 | --- | --- |
 | サービス名 | `discord`(2つ目の bot は `discord-sub`) |
-| 構成 | `Service::nats` に `Discord::host(token)` を載せる |
+| 構成 | `Service::nats` に `prefix(common::PREFIX)` を指定し、`Discord::host(token)` を載せる |
 | ファイル | `src/main.rs` だけ |
 | 環境変数 | `TOKEN` |
 | DB | 使わない |
@@ -142,7 +142,7 @@ crates/<module>/
 
 1. 環境変数と設定ファイルを読む(誤りはここで止める)
 2. `nekobus_db::connect(name)` で DB に接続し、`schema.surql` を適用する
-3. `Service::nats(name, NATS_URL)` を作る(`name` は `common::Service` から)
+3. `Service::nats(name, NATS_URL)` を作り(`name` は `common::Service` から)、`service.prefix(common::PREFIX)` を指定する
 4. `api.rs` の処理を登録する
 5. `BOT` にコマンドやイベントを登録してから、`service.add(BOT)`
 6. `service.run()`
@@ -170,6 +170,7 @@ Discord に関する決まり:
 
 ### 注意
 
+- `prefix(common::PREFIX)` は、`discord` も含めた全サービスで指定する。忘れたサービスは既定の `nekobus` になり、他とやり取りできない。
 - `call` の待ち時間は標準で10秒。`Timeout` は「実行されたか分からない」なので、そのまま再実行しない。
 - `handle_job` と `on_durable_event` は、同じものが2回以上実行されることがある。2回実行しても結果が変わらないように作る。
 - 失敗したジョブは5秒後に再配送し、10回で打ち切る。応答期限は60秒なので、それより長い処理は途中で再配送されうる。

@@ -22,6 +22,7 @@ async fn main() -> anyhow::Result<()> {
 
     // 3〜5. Service に処理を載せる
     let mut service = Service::nats(name, NATS_URL).await?;
+    service.prefix(common::PREFIX);
     api::register(&mut service);
     commands::register();
     service.add(BOT); // BOT への登録は、この行より前に済ませる
