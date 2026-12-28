@@ -1,0 +1,226 @@
+# bots 構成仕様書
+
+2026-12-28 時点。`bots`(`3cea29f`)、`nekobus`(`b1f8841`)、`nekocord`(`c5ed1c3`)と、これまでの議論をもとにした。
+「**案**」と付けた箇所は、この仕様書で提案する内容で、まだ決定していない。
+
+## 1. 全体像
+
+1台のマシン上で複数のプロセス(モジュール)を動かし、NATS で通信する。1つを直して再起動しても、他は止まらない。
+
+```text
+Discord ⇄ discord ⇄ NATS(JetStream) ⇄ 機能モジュール A, B, ...
+                                            │
+                                            └→ SurrealDB(モジュールごとに別のデータベース)
+```
+
+| 要素 | 役割 |
+| --- | --- |
+| `discord` モジュール | Discord に接続する唯一のプロセス。トークンはここだけが持つ |
+| 機能モジュール | bot の処理。Discord の操作は `discord` に依頼する |
+| `nekobus` | モジュール間通信(`Service` / `Ctx`) |
+| `nekobus-state` | メモリ上の状態(`Var`)と TOML の設定(`Shared`) |
+| `nekobus-db` | モジュール専用の DB 接続。**追加作業中で、GitHub には未反映** |
+| `nekocord` | Discord ライブラリ(`BOT`、`Discord::host`) |
+
+## 2. レポジトリ構成
+
+```text
+bots/
+├─ Cargo.toml            ワークスペース(members = crates/*)
+├─ crates/
+│  ├─ common/            モジュール間の約束(名前と型だけ)
+│  ├─ discord/           Discord に接続するプロセス
+│  └─ <module>/          機能モジュール(1モジュール = 1クレート)
+├─ setup/db.surql        案: データベースと DB ユーザーの作成
+├─ env/                  案: モジュールごとの環境変数(.gitignore に入れる)
+└─ docs/SPEC.md          この文書
+```
+
+`crates/db` は廃止する。
+
+### 依存の向き
+
+```text
+<module> ─→ common, nekocord, nekobus, nekobus-db, nekobus-state
+discord  ─→ nekocord, nekobus
+common   ─→ serde
+```
+
+- 機能モジュール同士は依存しない。呼び合うときは `common` の型を使って NATS を通す。
+- `common` は DB やライブラリの処理を持たない。
+
+## 3. 各プロジェクトの仕様
+
+### 3.1 common
+
+今の `nats.rs` は `nekobus` に置き換わったので削除する。空の `structs.rs` もなくし、モジュールごとのファイルにする。
+
+```text
+common/src/
+├─ lib.rs
+└─ <module>.rs     そのモジュールが受け付ける操作とイベント
+```
+
+`<module>.rs` に置くもの(**案**):
+
+- サービス名、op 名、イベントの topic 名の定数
+- 要求、応答、イベントの型(`Serialize` / `Deserialize`)
+
+決まり:
+
+- 通信の形式は postcard なので、`serde_json::Value` など「中身を見て型を決める」データは使えない。
+- DB の行の型は置かない。通信用の型とは分け、各モジュールの中に置く。
+
+### 3.2 discord
+
+Discord との接続だけを担当する。機能の処理は書かない。
+
+| 項目 | 内容 |
+| --- | --- |
+| サービス名 | `discord`(2つ目の bot は `discord-sub`) |
+| 構成 | `Service::nats` に `Discord::host(token)` を載せる |
+| ファイル | `src/main.rs` だけ |
+| 環境変数 | `TOKEN` |
+| DB | 使わない |
+| 特権 Intent | 使う機能に合わせて `.members()`、`.message_content()` などを付け、Developer Portal でも有効にする |
+| 作業ディレクトリ | 固定する(`.nekocord-durable` が作られる) |
+
+今の `lib.rs`、`discord.rs`、`nats.rs` と、`serenity`、`songbird` への直接の依存は削除する。
+音声を使うなら、`nekocord` の `voice` フィーチャーをこのクレートで有効にする。ビルドに libopus か cmake、YouTube などの再生に `yt-dlp` が必要。
+
+### 3.3 機能モジュール(共通の形)
+
+モジュール名は、次のすべてに同じものを使う。
+
+**クレート名 = サービス名 = データベース名 = DB ユーザー名 = スラッシュコマンドの先頭(`/<モジュール名> <コマンド>`)**
+
+使える文字は、英小文字、数字、`_` とする(**案**。Discord と SurrealDB の両方でそのまま書ける形)。
+
+```text
+crates/<module>/
+├─ Cargo.toml
+├─ schema.surql      テーブル定義(起動時に適用)
+└─ src/
+   ├─ main.rs        起動と組み立てだけ
+   ├─ commands.rs    コマンド、イベント、ボタンや選択メニュー
+   ├─ api.rs         他モジュールから呼ばれる処理
+   ├─ db.rs          行の型とクエリ(DB に触るのはここだけ)
+   └─ config.rs      設定と、メモリ上の状態
+```
+
+ファイル分けは**案**。小さいモジュールは使わないファイルを作らなくてよい。
+
+起動の順番:
+
+1. 環境変数と設定ファイルを読む(誤りはここで止める)
+2. `nekobus_db::connect("<module>")` で DB に接続し、`schema.surql` を適用する
+3. `Service::nats("<module>", NATS_URL)` を作る
+4. `api.rs` の処理を登録する
+5. `BOT` にコマンドやイベントを登録してから、`service.add(BOT)`
+6. `service.run()`
+
+Discord に関する決まり:
+
+- `nekocord` は `default-features = false` で使う(音声の実体は `discord` 側にある)。
+- `choose!`、`collect!`、`confirm` の待ち受けは、再起動すると消える。再起動後も動かすボタンは `BOT.component` を使う。
+- `BOT.component` では、押した人の権利と、今その操作をしてよいかを処理の中で確かめる。
+- `discord` が止まっていても届けたい送信には `.queued()` を付ける(コマンドへの返信には使えない)。
+- 同じモジュールは1プロセスだけ動かす。
+
+## 4. 通信
+
+### 使い分け
+
+| 送る側 / 受ける側 | 宛先 | 相手が落ちていたら | 使う場面 |
+| --- | --- | --- | --- |
+| `call` / `handle` | 1つ | すぐエラー | 返事がほしい問い合わせや変更 |
+| `send` / `handle_job` | 1つ | 起動後に届く | 必ず実行してほしい依頼 |
+| `emit` / `on_event` | 全部 | 届かない | 取りこぼしてよい通知 |
+| `emit_durable` / `on_durable_event` | 購読している全部 | 起動後に届く | 取りこぼせない通知 |
+
+### 注意
+
+- `call` の待ち時間は標準で10秒。`Timeout` は「実行されたか分からない」なので、そのまま再実行しない。
+- `handle_job` と `on_durable_event` は、同じものが2回以上実行されることがある。2回実行しても結果が変わらないように作る。
+- 失敗したジョブは5秒後に再配送し、10回で打ち切る。応答期限は60秒なので、それより長い処理は途中で再配送されうる。
+- 保存されたジョブとイベントは7日で消える。
+- `emit_durable` は、受ける側が一度も起動していないと、そのイベントは残らない。
+- 1回の送信は、標準の設定で1MBまで。
+
+## 5. データベース
+
+SurrealDB をサーバーとして動かし、各モジュールが自分で直接接続する。
+
+| SurrealDB の階層 | 対応するもの |
+| --- | --- |
+| Namespace | プロジェクト全体(`bots`) |
+| Database | モジュール |
+| Table | そのモジュールが自由に決める |
+
+決まり:
+
+- DB ユーザーはモジュールごとに、そのデータベース専用で作る(`DEFINE USER ... ON DATABASE`、ロールは `EDITOR`)。
+- 他のモジュールのデータは、読み書きとも NATS で管轄モジュールに依頼する。
+- 2つのモジュールのデータを、1つのトランザクションでは更新できない。頻繁に必要になるなら、モジュールの分け方を見直す。
+- 同時に更新されうる処理(状態を次に進めるなど)はトランザクションにし、競合したら読み直してやり直す。
+
+### 接続の設定
+
+作業中の `nekobus-db` は、次の環境変数を読む。反映後に名前が変わっていないか確認する。
+
+| 環境変数 | 標準値 | bots での指定 |
+| --- | --- | --- |
+| `NEKOBUS_DB_URL` | `ws://127.0.0.1:8000` | 標準のまま |
+| `NEKOBUS_DB_NS` | `neko` | **`bots` を指定する** |
+| `NEKOBUS_DB_PASSWORD` | なし(必須) | モジュールごとに別の値 |
+
+パスワードの変数名はどのモジュールでも同じなので、1つの `.env` を全体で共有すると、値を分けられない。
+`env/<module>.env` のように分けて、プロセスごとに読み込ませる(**案**)。
+
+## 6. 設定と状態
+
+| 種類 | 置き場所 |
+| --- | --- |
+| 秘密の値(トークン、パスワード) | 環境変数 |
+| 人が編集する設定(チャンネル ID など) | TOML(`Shared`)。1つのファイルに書くプロセスは1つ |
+| 再起動で消えてよい状態 | `Var` |
+| 残す必要があるデータ | SurrealDB |
+
+## 7. 起動と運用
+
+- NATS は JetStream を有効にする: `nats-server -a 127.0.0.1 -js -sd ./nats-data`
+- SurrealDB は `127.0.0.1` で待ち受け、データをディスクに保存する。
+- NATS に接続できると bot を操作できるので、外部には公開しない。
+- NATS と SurrealDB を先に起動する。モジュール同士はどの順でもよい(`discord` が後から起動すると、コマンドは登録し直される)。
+
+## 8. 今のコードからの移行手順
+
+1. `crates/db` を削除する
+2. `Cargo.toml` の依存を入れ替える
+   - 削除: `async-nats`、`bytes`、`futures`、`postcard`、`serenity`、`songbird`、`surrealdb`
+   - 追加: `nekobus`、`nekobus-state`、`nekocord`(いずれも git 依存)、`nekobus-db`(反映後)
+   - `nekobus` の git の指定は、`nekocord` 内の指定と同じ形にする(違うと別のクレート扱いになる)
+   - `[workspace.package]` の `name` は Cargo が使わないキーなので消す
+3. `common` を 3.1 の形にする
+4. `discord` を 3.2 の形にする
+5. `nekocord` の `VERIFY.md` に沿って、本物の Discord で確認する(まだ未確認)
+6. 最初の機能モジュールを 3.3 の形で作る
+
+## 9. 未決定のこと
+
+### 作る機能モジュール
+
+次は過去のレポジトリから挙げた**候補**で、作るかどうかは決まっていない。
+
+| 候補 | 元 | 先に考えること |
+| --- | --- | --- |
+| 人狼 | `jinnrou` | `BOT.component` と DB のトランザクションで足りる見込み |
+| 読み上げ | `tts-bot`、`Velodicord` | WAV は約20秒(24kHz・16bit・モノラルの場合)で1MBを超える。`play_bytes` ではなく、ファイルに書いて `play_file` にする |
+| Minecraft 連携 | `Velodicord` | Java 側と話す形式。postcard は Java から扱いにくいので、JSON を受ける橋渡し役などが必要 |
+| サーバー間の中継 | `bridge-bot` | 音声の中継は、`nekocord` が音声の受信を扱わないので、今のままではできない |
+| VC の自動作成 | `auto-voicechat-maker` | 特になし |
+
+### その他
+
+- 「**案**」と付けた、命名の文字、ファイル分け、`setup/` と `env/` の置き方
+- 本番での起動方法(systemd など)
