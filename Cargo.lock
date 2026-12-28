@@ -74,7 +74,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ee2b2e91eb5db869ce567ad25f44ac14e1e3d1017d9866214b4314c108909860"
 dependencies = [
  "cfg-if",
- "getrandom 0.3.4",
  "getrandom 0.4.4",
  "once_cell",
  "serde",
@@ -753,8 +752,10 @@ dependencies = [
  "async-nats",
  "bytes",
  "futures",
+ "nekobus",
  "postcard",
  "serde",
+ "strum 0.27.2",
  "tokio",
 ]
 
@@ -3481,7 +3482,7 @@ dependencies = [
 [[package]]
 name = "nekobus"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#e0e07f345b17be07625877ae70f24807157822ca"
+source = "git+https://github.com/Nekozuki0509/nekobus#28c45943364554a8243af750b45af8a4b6b7873f"
 dependencies = [
  "anyhow",
  "async-nats",
@@ -3495,7 +3496,7 @@ dependencies = [
 [[package]]
 name = "nekobus-db"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#e0e07f345b17be07625877ae70f24807157822ca"
+source = "git+https://github.com/Nekozuki0509/nekobus#28c45943364554a8243af750b45af8a4b6b7873f"
 dependencies = [
  "anyhow",
  "serde",
@@ -3505,7 +3506,7 @@ dependencies = [
 [[package]]
 name = "nekobus-state"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#e0e07f345b17be07625877ae70f24807157822ca"
+source = "git+https://github.com/Nekozuki0509/nekobus#28c45943364554a8243af750b45af8a4b6b7873f"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -4450,7 +4451,7 @@ dependencies = [
  "quinn-udp",
  "rustc-hash",
  "rustls 0.23.49",
- "socket2 0.5.10",
+ "socket2 0.6.7",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -4489,7 +4490,7 @@ dependencies = [
  "cfg_aliases",
  "libc",
  "once_cell",
- "socket2 0.5.10",
+ "socket2 0.6.7",
  "tracing",
  "windows-sys 0.61.2",
 ]
@@ -5957,6 +5958,15 @@ dependencies = [
 
 [[package]]
 name = "strum"
+version = "0.27.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "af23d6f6c1a224baef9d3f61e287d2761385a5b88fdab4eb4c6f11aeb54c4bcf"
+dependencies = [
+ "strum_macros 0.27.2",
+]
+
+[[package]]
+name = "strum"
 version = "0.28.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9628de9b8791db39ceda2b119bbe13134770b56c138ec1d3af810d045c04f9bd"
@@ -5974,6 +5984,18 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 1.0.109",
+]
+
+[[package]]
+name = "strum_macros"
+version = "0.27.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7695ce3845ea4b33927c055a39dc438a45b059f7c1b3d91d38d10355fb8cbca7"
+dependencies = [
+ "heck 0.5.0",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -6806,7 +6828,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",

@@ -1,10 +1,11 @@
 //! `example` モジュールが受け付ける操作。
 
+use nekobus::{Rpc, ServiceName};
 use serde::{Deserialize, Serialize};
 
-pub const SERVICE: &str = "example";
-pub const GET_COUNT: &str = "get_count";
+use crate::Service;
 
+/// 今のカウントを読む。
 #[derive(Serialize, Deserialize)]
 pub struct GetCount {
     pub user_id: u64,
@@ -13,4 +14,10 @@ pub struct GetCount {
 #[derive(Serialize, Deserialize)]
 pub struct Count {
     pub count: u32,
+}
+
+impl Rpc for GetCount {
+    const SERVICE: &'static dyn ServiceName = &Service::Example;
+    const OP: &'static str = "get_count";
+    type Res = Count;
 }

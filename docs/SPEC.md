@@ -1,6 +1,6 @@
 # bots 構成仕様書
 
-2026-12-28 時点。`bots`(`3cea29f`)、`nekobus`(`e0e07f3`)、`nekocord`(`faf9c25`)と、これまでの議論をもとにした。
+2026-12-28 時点。`bots`(`3cea29f`)、`nekobus`(`28c4594`)、`nekocord`(`faf9c25`)と、これまでの議論をもとにした。
 「**案**」と付けた箇所は、この仕様書で提案する内容で、まだ決定していない。
 
 ## 1. 全体像
@@ -28,7 +28,7 @@ Discord ⇄ discord ⇄ NATS(JetStream) ⇄ 機能モジュール A, B, ...
 bots/
 ├─ Cargo.toml            ワークスペース(members = crates/*)
 ├─ crates/
-│  ├─ common/            モジュール間の約束(名前と型だけ)
+│  ├─ common/            モジュール間の約束(サービスの一覧と型だけ)
 │  ├─ discord/           Discord に接続するプロセス
 │  ├─ example/           機能モジュールの骨格(コピーして使う)
 │  └─ <module>/          機能モジュール(1モジュール = 1クレート)
@@ -45,11 +45,11 @@ bots/
 ```text
 <module> ─→ common, nekocord, nekobus, nekobus-db, nekobus-state
 discord  ─→ nekocord, nekobus
-common   ─→ serde(Discord の型を渡すなら nekocord も)
+common   ─→ nekobus, serde, strum(Discord の型を渡すなら nekocord も)
 ```
 
 - 機能モジュール同士は依存しない。呼び合うときは `common` の型を使って NATS を通す。
-- `common` は DB やライブラリの処理を持たない。
+- `common` は処理を持たない。`nekobus` は `Rpc` などの trait のためだけに使う。
 
 ## 3. 各プロジェクトの仕様
 
@@ -60,16 +60,36 @@ common   ─→ serde(Discord の型を渡すなら nekocord も)
 ```text
 common/src/
 ├─ lib.rs
-└─ <module>.rs     そのモジュールが受け付ける操作とイベント
+├─ service.rs      サービスの一覧(enum `Service`)
+├─ types.rs        持ち主のいない共通の型(必要になったら作る)
+└─ <module>.rs     そのモジュールが受け付ける要求と、出すイベント
 ```
 
-`<module>.rs` に置くもの(**案**):
+サービス名は enum、op 名と topic 名は送る型に結びつける。文字列は、この定義の1か所にしか書かない。
 
-- サービス名、op 名、イベントの topic 名の定数
-- 要求、応答、イベントの型(`Serialize` / `Deserialize`)
+```rust
+#[derive(Clone, Copy, strum::IntoStaticStr)]
+#[strum(serialize_all = "snake_case")]
+pub enum Service { Discord, Example }
+
+impl Rpc for GetCount {
+    const SERVICE: &'static dyn ServiceName = &Service::Example;
+    const OP: &'static str = "get_count";
+    type Res = Count;
+}
+```
+
+| 送る型に付ける trait | 書くもの | 送る側 / 受ける側 |
+| --- | --- | --- |
+| `Rpc` | `SERVICE`、`OP`、`Res` | `ctx.request` / `service.serve` |
+| `Job` | `SERVICE`、`OP` | `ctx.submit` / `service.serve_job` |
+| `Event` | `TOPIC`、`DURABLE`(省略すると false) | `ctx.publish` / `service.subscribe` |
 
 決まり:
 
+- 型は、受け付けるモジュール(イベントは出すモジュール)のファイルに置く。2つ以上のモジュールが使い、持ち主を決められない型だけ `types.rs` に置く。
+- topic 名は全サービスで共通なので、`example.counted` のようにモジュール名を付ける。
+- `Service` の variant 名を変えると、通信名、DB 名、コマンドの先頭も変わる。
 - 通信の形式は MessagePack。serde の型ならそのまま使え、`serde_json::Value` や `flatten` も送れる。
 - 後から項目を足すときは `#[serde(default)]` を付ける(片方だけ先に更新しても読める)。
 - `Member`、`Message`、`Role`、`MemberRef`、イベントなどの `nekocord` の型は、そのまま渡して受け取り側で操作できる。受け取る側も `service.add(BOT)` が必要。`Cmd` と `Press` は渡せない。`Webhook` はトークンも一緒に渡る。
@@ -100,6 +120,8 @@ Discord との接続だけを担当する。機能の処理は書かない。
 
 **クレート名 = サービス名 = データベース名 = DB ユーザー名 = スラッシュコマンドの先頭(`/<モジュール名> <コマンド>`)**
 
+サービス名は `common::Service` の variant から作り、コードでは `Service::Example.name()` で取り出す。
+
 使える文字は、英小文字、数字、`_` とする(**案**。Discord と SurrealDB の両方でそのまま書ける形)。
 
 ```text
@@ -119,8 +141,8 @@ crates/<module>/
 起動の順番:
 
 1. 環境変数と設定ファイルを読む(誤りはここで止める)
-2. `nekobus_db::connect("<module>")` で DB に接続し、`schema.surql` を適用する
-3. `Service::nats("<module>", NATS_URL)` を作る
+2. `nekobus_db::connect(name)` で DB に接続し、`schema.surql` を適用する
+3. `Service::nats(name, NATS_URL)` を作る(`name` は `common::Service` から)
 4. `api.rs` の処理を登録する
 5. `BOT` にコマンドやイベントを登録してから、`service.add(BOT)`
 6. `service.run()`
@@ -136,6 +158,8 @@ Discord に関する決まり:
 ## 4. 通信
 
 ### 使い分け
+
+普段は 3.1 の型に結びつけた書き方を使う。中身は次の表の操作と同じ。
 
 | 送る側 / 受ける側 | 宛先 | 相手が落ちていたら | 使う場面 |
 | --- | --- | --- | --- |

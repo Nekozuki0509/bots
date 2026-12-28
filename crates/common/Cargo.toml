@@ -11,6 +11,8 @@ path = "src/lib.rs"
 anyhow.workspace = true
 tokio.workspace = true
 serde.workspace = true
+strum.workspace = true
+nekobus.workspace = true
 bytes.workspace = true
 
 async-nats.workspace = true
