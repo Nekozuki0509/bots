@@ -3,4 +3,4 @@ pub mod nats;
 mod service;
 pub mod structs;
 
-pub use service::Service;
+pub use service::{PROJECT, Service};

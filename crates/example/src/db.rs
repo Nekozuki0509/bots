@@ -15,7 +15,7 @@ struct Counter {
 
 /// 接続して、テーブル定義を適用する。
 pub async fn init(module: &str) -> anyhow::Result<()> {
-    let db = nekobus_db::connect(module).await?;
+    let db = nekobus_db::connect(common::PROJECT, module).await?;
     apply_schema(&db).await?;
     DB.set(db).ok().context("DB は初期化済みです")
 }

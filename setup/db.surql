@@ -1,6 +1,5 @@
 -- root で一度だけ実行する。モジュールを足したら、DATABASE と USER を足す。
--- パスワードは実行前に変え、env/<module>.env に次の2つを書く。
---   NEKOBUS_DB_NS=bots
+-- パスワードは実行前に変え、env/<module>.env に次を書く。
 --   NEKOBUS_DB_PASSWORD=(下と同じ値)
 DEFINE NAMESPACE IF NOT EXISTS bots;
 USE NS bots;

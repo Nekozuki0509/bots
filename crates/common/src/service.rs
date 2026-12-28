@@ -1,9 +1,9 @@
 //! サービスの一覧。モジュールを足したら、ここにも足す。
 
-use nekobus::{NATS_URL, ServiceName};
+use nekobus::{ServiceName, nats_url};
 
-/// NATS 上の名前の先頭に付ける。
-const PROJECT: &str = "bots";
+/// プロジェクト名。NATS 上の名前の先頭と、DB の Namespace に使う。
+pub const PROJECT: &str = "bots";
 
 /// 通信名は snake_case になる(`AutoVc` → `auto_vc`)。
 /// DB 名、DB ユーザー名、スラッシュコマンドの先頭にも使うので、後から変えない。
@@ -17,7 +17,7 @@ pub enum Service {
 impl Service {
     /// このモジュールとして NATS につなぐ。返ったものに処理を載せて `run` する。
     pub async fn connect(self) -> anyhow::Result<nekobus::Service> {
-        nekobus::Service::nats(PROJECT, self.name(), NATS_URL).await
+        nekobus::Service::nats(PROJECT, self.name(), &nats_url()).await
     }
 }
 

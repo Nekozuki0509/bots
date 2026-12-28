@@ -1,6 +1,6 @@
 # bots 構成仕様書
 
-2026-12-28 時点。`bots`(`3cea29f`)、`nekobus`(`3e01a59`)、`nekocord`(`88d55a3`)と、これまでの議論をもとにした。
+2026-12-28 時点。`bots`(`3cea29f`)、`nekobus`(`417f551`)、`nekocord`(`83519a0`)と、これまでの議論をもとにした。
 「**案**」と付けた箇所は、この仕様書で提案する内容で、まだ決定していない。
 
 ## 1. 全体像
@@ -106,8 +106,7 @@ Discord との接続だけを担当する。機能の処理は書かない。
 | ファイル | `src/main.rs` だけ |
 | 環境変数 | `TOKEN` |
 | DB | 使わない |
-| 特権 Intent | 使う機能に合わせて `.members()`、`.message_content()` などを付け、Developer Portal でも有効にする |
-| 作業ディレクトリ | 固定する(`.nekocord-durable` が作られる) |
+| 特権 Intent | 使う機能に合わせて `.intents(Intents::MESSAGE_CONTENT \| Intents::GUILD_MEMBERS)` のように足し、Developer Portal でも有効にする |
 
 今の `lib.rs`、`discord.rs`、`nats.rs` と、`serenity`、`songbird` への直接の依存は削除する。
 音声を使うなら、`nekocord` の `voice` フィーチャーをこのクレートで有効にする。ビルドに libopus か cmake、YouTube などの再生に `yt-dlp` が必要。
@@ -141,7 +140,7 @@ crates/<module>/
 起動の順番:
 
 1. 環境変数と設定ファイルを読む(誤りはここで止める)
-2. `nekobus_db::connect(Service::Example.name())` で DB に接続し、`schema.surql` を適用する
+2. `nekobus_db::connect(common::PROJECT, Service::Example.name())` で DB に接続し、`schema.surql` を適用する
 3. `Service::Example.connect()` で NATS につなぎ、`nekobus` の `Service` を受け取る
 4. `api.rs` の処理を登録する
 5. `BOT` にコマンドやイベントを登録してから、`service.add(BOT)`
@@ -151,6 +150,9 @@ Discord に関する決まり:
 
 - `nekocord` は `default-features = false` で使う(音声の実体は `discord` 側にある)。
 - `choose!`、`collect!`、`confirm` の待ち受けは、再起動すると消える。再起動後も動かすボタンは `BOT.component` を使う。
+- `nekocord` は接続役のサービス名を `discord` とみなす。`common::Service::Discord` の variant 名を変えるなら、各モジュールで `BOT.hosted_by(Service::Discord.name())` を `service.add(BOT)` より前に呼ぶ。
+- 使える人や場所は `.filter(..)`、`.include_*`、`.exclude_*` で絞る。コマンド、イベント、ボタン、待ち受けのどれでも同じ。
+- `BOT.component` の名前にはモジュール名を付けない(`nekocord` がサービス名を付ける)。
 - `BOT.component` では、押した人の権利と、今その操作をしてよいかを処理の中で確かめる。
 - `discord` が止まっていても届けたい送信には `.queued()` を付ける(コマンドへの返信には使えない)。
 - 同じモジュールは1プロセスだけ動かす。
@@ -170,7 +172,8 @@ Discord に関する決まり:
 
 ### 注意
 
-- `nekobus` の `Service::nats` は直接呼ばず、`common::Service` の `connect()` を使う。プロジェクト名(`bots`)と接続先はその中で指定している。
+- `nekobus` の `Service::nats` は直接呼ばず、`common::Service` の `connect()` を使う。プロジェクト名はその中で指定している。
+- NATS を別のマシンに置くなら、環境変数 `NEKOBUS_NATS_URL` で接続先を指定する(標準は `nats://127.0.0.1:4222`)。その場合は NATS の認証も必要になる。
 - `call` の待ち時間は標準で10秒。`Timeout` は「実行されたか分からない」なので、そのまま再実行しない。
 - `handle_job` と `on_durable_event` は、同じものが2回以上実行されることがある。2回実行しても結果が変わらないように作る。
 - 失敗したジョブは5秒後に再配送し、10回で打ち切る。応答期限は60秒なので、それより長い処理は途中で再配送されうる。
@@ -184,7 +187,7 @@ SurrealDB をサーバーとして動かし、各モジュールが自分で直�
 
 | SurrealDB の階層 | 対応するもの |
 | --- | --- |
-| Namespace | プロジェクト全体(`bots`) |
+| Namespace | プロジェクト全体(`common::PROJECT` = `bots`) |
 | Database | モジュール |
 | Table | そのモジュールが自由に決める |
 
@@ -215,7 +218,6 @@ SurrealDB をサーバーとして動かし、各モジュールが自分で直�
 | 環境変数 | 標準値 | bots での指定 |
 | --- | --- | --- |
 | `NEKOBUS_DB_URL` | `ws://127.0.0.1:8000` | 標準のまま |
-| `NEKOBUS_DB_NS` | `neko` | **`bots` を指定する** |
 | `NEKOBUS_DB_PASSWORD` | なし(必須) | モジュールごとに別の値 |
 
 パスワードの変数名はどのモジュールでも同じなので、1つの `.env` を全体で共有すると、値を分けられない。

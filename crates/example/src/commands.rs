@@ -4,7 +4,7 @@ use nekocord::*;
 
 use crate::{config::CONFIG, db};
 
-const ADD: &str = "example.add";
+const ADD: &str = "add";
 
 pub fn register() {
     BOT.command("count", "カウンターを表示する").handle(count);
@@ -33,6 +33,6 @@ async fn add(press: Press, owner: String) -> anyhow::Result<()> {
         return Ok(());
     }
     let now = db::add_count(db::get(), owner, CONFIG.get().step).await?;
-    press.update_message(format!("今は {now}")).await?;
+    press.set_message(format!("今は {now}")).await?;
     Ok(())
 }
