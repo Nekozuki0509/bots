@@ -1,6 +1,6 @@
 # bots 構成仕様書
 
-2026-12-29 時点。`bots`(`331cb68`)、`nekobus`(`48b6aba`)、`nekocord`(`87a87a9`)と、これまでの議論をもとにした。
+2026-12-29 時点。`bots`(`331cb68`)、`nekobus`(`48b6aba`)、`nekocord`(`dc5f38d`)と、これまでの議論をもとにした。
 「**案**」と付けた箇所は、この仕様書で提案する内容で、まだ決定していない。
 
 ## 1. 全体像
@@ -157,6 +157,7 @@ Discord に関する決まり:
 - `nekocord` は `default-features = false` で使う(音声の実体は `discord` 側にある)。
 - `choose!`、`collect!`、`confirm` の待ち受けは、再起動すると消える。再起動後も動かすボタンは `BOT.component` を使う。
 - `nekocord` は接続役のサービス名を `discord` とみなす。`common::Service::Discord` の variant 名を変えるなら、各モジュールで `BOT.hosted_by(Service::Discord.name())` を `service.add(BOT)` より前に呼ぶ。
+- コマンドやボタンの処理から他のモジュールを呼ぶときは `cx.request(&型)`、イベントなどでは `BOT.request(&型)` を使う(`submit`、`publish`、`notify` も同じ)。
 - 使える人や場所は `.filter(..)`、`.include_*`、`.exclude_*` で絞る。コマンド、イベント、ボタン、待ち受けのどれでも同じ。
 - `BOT.component` の名前にはモジュール名を付けない(`nekocord` がサービス名を付ける)。
 - `BOT.component` では、押した人の権利と、今その操作をしてよいかを処理の中で確かめる。
