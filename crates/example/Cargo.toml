@@ -1,0 +1,20 @@
+[package]
+name = "example"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow.workspace = true
+dotenv.workspace = true
+serde.workspace = true
+tokio.workspace = true
+surrealdb.workspace = true
+
+nekobus.workspace = true
+nekobus-state.workspace = true
+nekocord.workspace = true
+
+common.workspace = true
+
+[dev-dependencies]
+surrealdb = { workspace = true, features = ["kv-mem"] }

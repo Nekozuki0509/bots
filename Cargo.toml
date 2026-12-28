@@ -24,3 +24,7 @@ serenity = "0.12.5"
 songbird = "0.6.1"
 
 common = { path = "crates/common" }
+
+nekobus = { git = "https://github.com/Nekozuki0509/nekobus" }
+nekobus-state = { git = "https://github.com/Nekozuki0509/nekobus" }
+nekocord = { git = "https://github.com/Nekozuki0509/nekocord", default-features = false }

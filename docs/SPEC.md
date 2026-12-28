@@ -30,7 +30,9 @@ bots/
 ├─ crates/
 │  ├─ common/            モジュール間の約束(名前と型だけ)
 │  ├─ discord/           Discord に接続するプロセス
+│  ├─ example/           機能モジュールの骨格(コピーして使う)
 │  └─ <module>/          機能モジュール(1モジュール = 1クレート)
+├─ config/<module>.toml  案: 人が編集する設定
 ├─ setup/db.surql        案: データベースと DB ユーザーの作成
 ├─ env/                  案: モジュールごとの環境変数(.gitignore に入れる)
 └─ docs/SPEC.md          この文書
@@ -89,6 +91,9 @@ Discord との接続だけを担当する。機能の処理は書かない。
 音声を使うなら、`nekocord` の `voice` フィーチャーをこのクレートで有効にする。ビルドに libopus か cmake、YouTube などの再生に `yt-dlp` が必要。
 
 ### 3.3 機能モジュール(共通の形)
+
+手本は `crates/example` と `common/src/example.rs`。`/example count` とボタンでカウンターを増やし、他のモジュールからは `get_count` で読める。
+`nekobus-db` が未反映なので、接続の処理だけは `db.rs` に仮で書いている。
 
 モジュール名は、次のすべてに同じものを使う。
 
