@@ -6,23 +6,23 @@ mod commands;
 mod config;
 mod db;
 
-use nekobus::{NATS_URL, Service, ServiceName};
+use common::Service;
+use nekobus::ServiceName;
 use nekocord::BOT;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let name = common::Service::Example.name();
+    let me = Service::Example;
 
     // 1. 環境変数と設定(誤りはここで止める)
-    dotenv::from_filename(format!("env/{name}.env")).ok();
+    dotenv::from_filename(format!("env/{}.env", me.name())).ok();
     config::CONFIG.load()?;
 
     // 2. DB
-    db::init(name).await?;
+    db::init(me.name()).await?;
 
     // 3〜5. Service に処理を載せる
-    let mut service = Service::nats(name, NATS_URL).await?;
-    service.prefix(common::PREFIX);
+    let mut service = me.connect().await?;
     api::register(&mut service);
     commands::register();
     service.add(BOT); // BOT への登録は、この行より前に済ませる

@@ -3482,7 +3482,7 @@ dependencies = [
 [[package]]
 name = "nekobus"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#f2ffc06e7287816776e8be371f06a778398fe9bc"
+source = "git+https://github.com/Nekozuki0509/nekobus#3e01a592c38071cc2171e9c0c7b71c339d1eea4f"
 dependencies = [
  "anyhow",
  "async-nats",
@@ -3496,7 +3496,7 @@ dependencies = [
 [[package]]
 name = "nekobus-db"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#f2ffc06e7287816776e8be371f06a778398fe9bc"
+source = "git+https://github.com/Nekozuki0509/nekobus#3e01a592c38071cc2171e9c0c7b71c339d1eea4f"
 dependencies = [
  "anyhow",
  "serde",
@@ -3506,7 +3506,7 @@ dependencies = [
 [[package]]
 name = "nekobus-state"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#f2ffc06e7287816776e8be371f06a778398fe9bc"
+source = "git+https://github.com/Nekozuki0509/nekobus#3e01a592c38071cc2171e9c0c7b71c339d1eea4f"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -3517,7 +3517,7 @@ dependencies = [
 [[package]]
 name = "nekocord"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekocord#faf9c253737ce797b0ff184e637f44de27785a3c"
+source = "git+https://github.com/Nekozuki0509/nekocord#88d55a384fc2ef432720346269af785ea013a606"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -4451,7 +4451,7 @@ dependencies = [
  "quinn-udp",
  "rustc-hash",
  "rustls 0.23.49",
- "socket2 0.5.10",
+ "socket2 0.6.7",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -4490,7 +4490,7 @@ dependencies = [
  "cfg_aliases",
  "libc",
  "once_cell",
- "socket2 0.5.10",
+ "socket2 0.6.7",
  "tracing",
  "windows-sys 0.61.2",
 ]
