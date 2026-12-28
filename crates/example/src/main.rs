@@ -6,27 +6,23 @@ mod commands;
 mod config;
 mod db;
 
-use common::Service;
-use nekobus::ServiceName;
+use common::{PROJECT, Service};
 use nekocord::BOT;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let me = Service::Example;
+    dotenv::from_filename("env/example.env").ok();
 
-    // 1. 環境変数と設定(誤りはここで止める)
-    dotenv::from_filename(format!("env/{}.env", me.name())).ok();
-    config::CONFIG.load()?;
+    // 中で失敗したら、管理者に知らせてから終了する
+    Service::Example
+        .run(async |service| {
+            config::CONFIG.load()?;
+            db::DB.connect(PROJECT, service.name()).await?;
 
-    // 2. DB
-    db::init(me.name()).await?;
-
-    // 3〜5. Service に処理を載せる
-    let mut service = me.connect().await?;
-    api::register(&mut service);
-    commands::register();
-    service.add(BOT); // BOT への登録は、この行より前に済ませる
-
-    // 6.
-    service.run().await
+            api::register(service);
+            commands::register();
+            service.add(BOT); // BOT への登録は、この行より前に済ませる
+            Ok(())
+        })
+        .await
 }

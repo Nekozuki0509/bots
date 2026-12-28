@@ -18,7 +18,6 @@ async-nats = "0.53.0"
 futures = "0.3.34"
 postcard = { version = "1", features = ["alloc"] }
 
-surrealdb = "4.1"
 strum = { version = "0.27", features = ["derive"] }
 
 serenity = "0.12.5"

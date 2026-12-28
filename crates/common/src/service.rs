@@ -15,9 +15,16 @@ pub enum Service {
 }
 
 impl Service {
-    /// このモジュールとして NATS につなぐ。返ったものに処理を載せて `run` する。
-    pub async fn connect(self) -> anyhow::Result<nekobus::Service> {
-        nekobus::Service::nats(PROJECT, self.name(), &nats_url()).await
+    /// このモジュールとして NATS につなぎ、`setup` で処理を載せてから動かす。
+    /// `setup` の失敗と、動かしている間の警告やエラーは、管理者に届く。
+    pub async fn run(
+        self,
+        setup: impl AsyncFnOnce(&mut nekobus::Service) -> anyhow::Result<()>,
+    ) -> anyhow::Result<()> {
+        nekobus::Service::nats(PROJECT, self.name(), &nats_url())
+            .await?
+            .run_with(setup)
+            .await
     }
 }
 

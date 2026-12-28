@@ -1,85 +1,14 @@
-//! 行の型とクエリ。DB に触るのはこのファイルだけ。
+//! 行の型とテーブル。起動時に、この定義が DB に適用される。
 
-use std::sync::OnceLock;
+use nekobus_db::{Database, Table, record};
 
-use anyhow::Context as _;
-use nekobus_db::{Db, surrealdb, surrealdb::types::SurrealValue};
-
-static DB: OnceLock<Db> = OnceLock::new();
-
-#[derive(SurrealValue)]
-#[surreal(crate = "nekobus_db::surrealdb::types")]
-struct Counter {
-    count: u32,
+#[record]
+#[derive(Debug, Clone, Default)]
+pub struct Counter {
+    #[key]
+    pub user: u64,
+    pub count: u32,
 }
 
-/// 接続して、テーブル定義を適用する。
-pub async fn init(module: &str) -> anyhow::Result<()> {
-    let db = nekobus_db::connect(common::PROJECT, module).await?;
-    apply_schema(&db).await?;
-    DB.set(db).ok().context("DB は初期化済みです")
-}
-
-/// # Panics
-/// `init` より前に呼んだ場合。
-pub fn get() -> &'static Db {
-    DB.get().expect("db::init を先に呼ぶ")
-}
-
-async fn apply_schema(db: &Db) -> anyhow::Result<()> {
-    db.query(include_str!("../schema.surql")).await?.check()?;
-    Ok(())
-}
-
-pub async fn get_count(db: &Db, user: u64) -> anyhow::Result<u32> {
-    let row: Option<Counter> = db.select(("counter", user.to_string())).await?;
-    Ok(row.map_or(0, |c| c.count))
-}
-
-/// 読んでから書くのでトランザクションにする。競合などで失敗したら読み直す。
-pub async fn add_count(db: &Db, user: u64, step: u32) -> anyhow::Result<u32> {
-    let mut attempt = 0;
-    loop {
-        match try_add_count(db, user, step).await {
-            Ok(count) => return Ok(count),
-            Err(_) if attempt < 3 => attempt += 1,
-            Err(e) => return Err(e.into()),
-        }
-    }
-}
-
-async fn try_add_count(db: &Db, user: u64, step: u32) -> surrealdb::Result<u32> {
-    let id = user.to_string();
-    let tx = db.clone().begin().await?;
-    let row: Option<Counter> = tx.select(("counter", id.as_str())).await?;
-    let count = row.map_or(0, |c| c.count) + step;
-    let _: Option<Counter> = tx
-        .upsert(("counter", id.as_str()))
-        .content(Counter { count })
-        .await?;
-    tx.commit().await?;
-    Ok(count)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[tokio::test(flavor = "multi_thread")]
-    async fn counts() -> anyhow::Result<()> {
-        let db = surrealdb::engine::any::connect("mem://").await?;
-        db.use_ns("test").use_db("example").await?;
-        apply_schema(&db).await?;
-        apply_schema(&db).await?; // 再起動しても通る
-
-        assert_eq!(get_count(&db, 1).await?, 0);
-        assert_eq!(add_count(&db, 1, 2).await?, 2);
-        assert_eq!(add_count(&db, 1, 2).await?, 4);
-        assert_eq!(get_count(&db, 1).await?, 4);
-        assert_eq!(get_count(&db, 2).await?, 0);
-
-        apply_schema(&db).await?; // 定義を置き換えてもデータは残る
-        assert_eq!(get_count(&db, 1).await?, 4);
-        Ok(())
-    }
-}
+pub static DB: Database = Database::new().table::<Counter>();
+pub static COUNTERS: Table<Counter> = Table::new(&DB);

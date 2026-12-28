@@ -15,6 +15,3 @@ nekobus-state.workspace = true
 nekocord.workspace = true
 
 common.workspace = true
-
-[dev-dependencies]
-surrealdb = { workspace = true, features = ["kv-mem"] }

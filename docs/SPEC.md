@@ -1,6 +1,6 @@
 # bots 構成仕様書
 
-2026-12-28 時点。`bots`(`3cea29f`)、`nekobus`(`417f551`)、`nekocord`(`6e31e19`)と、これまでの議論をもとにした。
+2026-12-29 時点。`bots`(`331cb68`)、`nekobus`(`48b6aba`)、`nekocord`(`87a87a9`)と、これまでの議論をもとにした。
 「**案**」と付けた箇所は、この仕様書で提案する内容で、まだ決定していない。
 
 ## 1. 全体像
@@ -19,7 +19,7 @@ Discord ⇄ discord ⇄ NATS(JetStream) ⇄ 機能モジュール A, B, ...
 | 機能モジュール | bot の処理。Discord の操作は `discord` に依頼する |
 | `nekobus` | モジュール間通信(`Service` / `Ctx`) |
 | `nekobus-state` | メモリ上の状態(`Var`)と TOML の設定(`Shared`) |
-| `nekobus-db` | モジュール専用の DB 接続 |
+| `nekobus-db` | モジュール専用の DB 接続と、構造体で定義するテーブル |
 | `nekocord` | Discord ライブラリ(`BOT`、`Discord::host`) |
 
 ## 2. レポジトリ構成
@@ -49,7 +49,7 @@ common   ─→ nekobus, serde, strum(Discord の型を渡すなら nekocord も
 ```
 
 - 機能モジュール同士は依存しない。呼び合うときは `common` の型を使って NATS を通す。
-- `common` が持つ処理は NATS への接続(`Service::connect`)だけ。機能の処理は置かない。
+- `common` が持つ処理は NATS につないで動かすこと(`Service::run`)だけ。機能の処理は置かない。
 
 ## 3. 各プロジェクトの仕様
 
@@ -60,7 +60,7 @@ common   ─→ nekobus, serde, strum(Discord の型を渡すなら nekocord も
 ```text
 common/src/
 ├─ lib.rs
-├─ service.rs      サービスの一覧(enum `Service`)と NATS への接続
+├─ service.rs      サービスの一覧(enum `Service`)と、つないで動かす `run`
 ├─ types.rs        持ち主のいない共通の型(必要になったら作る)
 └─ <module>.rs     そのモジュールが受け付ける要求と、出すイベント
 ```
@@ -102,13 +102,21 @@ Discord との接続だけを担当する。機能の処理は書かない。
 | 項目 | 内容 |
 | --- | --- |
 | サービス名 | `discord`(2つ目の bot は `discord-sub`) |
-| 構成 | `common::Service::Discord.connect()` で受け取った `Service` に `Discord::host(token)` を載せる |
+| 構成 | `common::Service::Discord.run(..)` の中で `Discord::host(token)` を載せる |
 | ファイル | `src/main.rs` だけ |
-| 環境変数 | `TOKEN` |
+| 環境変数 | `TOKEN`、`REPORT_CHANNEL`(知らせを投稿するチャンネル ID)、`REPORT_USER`(メンションするユーザー ID) |
 | DB | 使わない |
 | 特権 Intent | 使う機能に合わせて `.intents(Intents::MESSAGE_CONTENT \| Intents::GUILD_MEMBERS)` のように足し、Developer Portal でも有効にする |
 
 今の `lib.rs`、`discord.rs`、`nats.rs` と、`serenity`、`songbird` への直接の依存は削除する。
+```rust
+let id = |name: &str| -> anyhow::Result<u64> { Ok(std::env::var(name)?.parse()?) };
+let reports = ReportTo::channel(id("REPORT_CHANNEL")?).user(id("REPORT_USER")?);
+service.add(Discord::host(std::env::var("TOKEN")?).report_to(reports));
+```
+
+`report_to` を付けると、全モジュールの警告とエラーをこのチャンネルに投稿する(7章)。
+
 音声を使うなら、`nekocord` の `voice` フィーチャーをこのクレートで有効にする。ビルドに libopus か cmake、YouTube などの再生に `yt-dlp` が必要。
 
 ### 3.3 機能モジュール(共通の形)
@@ -126,25 +134,23 @@ Discord との接続だけを担当する。機能の処理は書かない。
 ```text
 crates/<module>/
 ├─ Cargo.toml
-├─ schema.surql      テーブル定義(起動時に適用)
 └─ src/
    ├─ main.rs        起動と組み立てだけ
    ├─ commands.rs    コマンド、イベント、ボタンや選択メニュー
    ├─ api.rs         他モジュールから呼ばれる処理
-   ├─ db.rs          行の型とクエリ(DB に触るのはここだけ)
+   ├─ db.rs          行の型とテーブル
    └─ config.rs      設定と、メモリ上の状態
 ```
 
 ファイル分けは**案**。小さいモジュールは使わないファイルを作らなくてよい。
 
-起動の順番:
+起動の順番(2以降は `Service::Example.run(async |service| { .. })` の中に書く。失敗すると管理者に知らせてから終了する):
 
-1. 環境変数と設定ファイルを読む(誤りはここで止める)
-2. `nekobus_db::connect(common::PROJECT, Service::Example.name())` で DB に接続し、`schema.surql` を適用する
-3. `Service::Example.connect()` で NATS につなぎ、`nekobus` の `Service` を受け取る
+1. 環境変数を読む
+2. 設定ファイルを読む(誤りはここで止める)
+3. `db::DB.connect(PROJECT, service.name())` で DB に接続する。テーブルの定義もここで適用される
 4. `api.rs` の処理を登録する
 5. `BOT` にコマンドやイベントを登録してから、`service.add(BOT)`
-6. `service.run()`
 
 Discord に関する決まり:
 
@@ -172,7 +178,7 @@ Discord に関する決まり:
 
 ### 注意
 
-- `nekobus` の `Service::nats` は直接呼ばず、`common::Service` の `connect()` を使う。プロジェクト名はその中で指定している。
+- `nekobus` の `Service::nats` は直接呼ばず、`common::Service` の `run()` を使う。プロジェクト名はその中で指定している。
 - NATS を別のマシンに置くなら、環境変数 `NEKOBUS_NATS_URL` で接続先を指定する(標準は `nats://127.0.0.1:4222`)。その場合は NATS の認証も必要になる。
 - `call` の待ち時間は標準で10秒。`Timeout` は「実行されたか分からない」なので、そのまま再実行しない。
 - `handle_job` と `on_durable_event` は、同じものが2回以上実行されることがある。2回実行しても結果が変わらないように作る。
@@ -196,24 +202,40 @@ SurrealDB をサーバーとして動かし、各モジュールが自分で直�
 - DB ユーザーはモジュールごとに、そのデータベース専用で作る(`DEFINE USER ... ON DATABASE`、ロールは `EDITOR`)。
 - 他のモジュールのデータは、読み書きとも NATS で管轄モジュールに依頼する。
 - 2つのモジュールのデータを、1つのトランザクションでは更新できない。頻繁に必要になるなら、モジュールの分け方を見直す。
-- 同時に更新されうる処理(状態を次に進めるなど)はトランザクションにし、競合したら読み直してやり直す。
+- 同時に更新されうる処理(状態を次に進めるなど)は、1行なら `update` か `upsert`、複数の行なら `DB.transaction` を使う。競合したときの読み直しは `nekobus-db` が行う。やり直すと中の処理も再び動くので、送信などを入れない。
 
 ### テーブルとユーザーの作り方
 
 | 対象 | 作り方 |
 | --- | --- |
-| テーブル定義 | 各モジュールが起動時に `schema.surql` を適用する |
+| テーブル定義 | `db.rs` の構造体から作り、起動時に適用する |
 | Namespace、Database、DB ユーザー | root で `setup/db.surql` を手動で流す |
 
-- `schema.surql` は `DEFINE ... OVERWRITE` で書き、変更が再起動で反映されるようにする。
-- ファイルから消した定義は DB に残るので、`REMOVE` で消す。
-- データがあるテーブルの型を変えるときは、データの移行が別に必要になる場合がある。
+```rust
+#[record]
+#[derive(Debug, Clone, Default)]
+pub struct Counter {
+    #[key]
+    pub user: u64,
+    pub count: u32,
+}
+
+pub static DB: Database = Database::new().table::<Counter>();
+pub static COUNTERS: Table<Counter> = Table::new(&DB);
+
+let now = COUNTERS.upsert(user, |c| c.count += 1).await?.count;
+let top = COUNTERS.all().order_desc(Counter::COUNT).limit(10).await?;
+```
+
+使える操作と列の指定は `nekobus` の README にある。
+
+- 列を足すときは、`Option` にするか `#[default(..)]` を付ける。
+- 構造体から消した列は、データを残したまま警告が出る。警告にある SQL を手動で実行して消す。
+- 型を変えて、今あるデータが合わなければ、起動時にエラーで止まる。`#[convert(..)]` で変換方法を決める。
 
 ### 接続の設定
 
-`nekobus_db::connect` は、次の環境変数を読む(設定ファイルから渡すなら `nekobus_db::Config`)。
-返るのは SurrealDB のクライアントそのもの。行の型に `SurrealValue` を derive するときは
-`#[surreal(crate = "nekobus_db::surrealdb::types")]` を付ける。
+`DB.connect` は、次の環境変数を読む。
 
 | 環境変数 | 標準値 | bots での指定 |
 | --- | --- | --- |
@@ -239,12 +261,21 @@ SurrealDB をサーバーとして動かし、各モジュールが自分で直�
 - NATS に接続できると bot を操作できるので、外部には公開しない。
 - NATS と SurrealDB を先に起動する。モジュール同士はどの順でもよい(`discord` が後から起動すると、コマンドは登録し直される)。
 
+### 管理者への知らせ
+
+警告、エラー、パニック、終了した理由は、`discord` が `REPORT_CHANNEL` にメンション付きで投稿する。各モジュールでの設定は要らない。
+
+- 自分で出すときは `tracing::warn!("..")` か `tracing::error!("..")`。問題ではないことを伝えるなら `ctx.notify("..")`。`eprintln!` は届かない。
+- コマンドやイベントの処理が返した `Err` も届く。
+- 同じ内容は10分に1回、1モジュールで1分に10件まで。省いた件数は後で届く。
+- `discord` が止まっている間の分は、起動後に届く。
+- 届かないもの: NATS が止まっている間の分、NATS につながる前の失敗、強制終了(電源断や `kill -9`)。
+
 ## 8. 今のコードからの移行手順
 
 1. `crates/db` を削除する
 2. `Cargo.toml` の依存を入れ替える
    - 削除: `async-nats`、`bytes`、`futures`、`postcard`、`serenity`、`songbird`
-   - `surrealdb` は、骨格のテスト(メモリ上の DB)用にだけ残し、版は `nekobus-db` に合わせる
    - 追加: `nekobus`、`nekobus-state`、`nekobus-db`、`nekocord`(いずれも git 依存)
    - `nekobus` の git の指定は、`nekocord` 内の指定と同じ形にする(違うと別のクレート扱いになる)
    - `[workspace.package]` の `name` は Cargo が使わないキーなので消す
@@ -271,3 +302,4 @@ SurrealDB をサーバーとして動かし、各モジュールが自分で直�
 
 - 「**案**」と付けた、命名の文字、ファイル分け、`setup/` と `env/` の置き方
 - 本番での起動方法(systemd など)
+- 強制終了や NATS の停止を知らせる方法(外から見張る必要がある)

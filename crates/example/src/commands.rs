@@ -2,7 +2,7 @@
 
 use nekocord::*;
 
-use crate::{config::CONFIG, db};
+use crate::{config::CONFIG, db::COUNTERS};
 
 const ADD: &str = "add";
 
@@ -14,8 +14,8 @@ pub fn register() {
 
 async fn count(cx: Cmd) -> anyhow::Result<()> {
     let user = cx.user.id.0;
-    let now = db::get_count(db::get(), user).await?;
-    let button = BOT.button(ADD, &user.to_string(), Button::primary("増やす"))?;
+    let now = COUNTERS.get(user).await?.unwrap_or_default().count;
+    let button = BOT.button(ADD, user.to_string(), Button::primary("増やす"))?;
     cx.reply(format!("今は {now}"))
         .components([BOT.row([button])])
         .await?;
@@ -32,7 +32,8 @@ async fn add(press: Press, owner: String) -> anyhow::Result<()> {
             .await?;
         return Ok(());
     }
-    let now = db::add_count(db::get(), owner, CONFIG.get().step).await?;
+    let step = CONFIG.get().step;
+    let now = COUNTERS.upsert(owner, |c| c.count += step).await?.count;
     press.set_message(format!("今は {now}")).await?;
     Ok(())
 }
