@@ -6,18 +6,18 @@ use crate::{config::CONFIG, db::COUNTERS};
 
 const ADD: &str = "add";
 
-pub fn register() {
-    BOT.command("count", "カウンターを表示する").handle(count);
+pub fn register(bot: Bot) {
+    bot.command("count", "カウンターを表示する").handle(count);
     // 再起動後も動くボタン
-    BOT.component(ADD).handle(add);
+    bot.component(ADD).handle(add);
 }
 
 async fn count(cx: Cmd) -> anyhow::Result<()> {
     let user = cx.user.id.0;
     let now = COUNTERS.get(user).await?.unwrap_or_default().count;
-    let button = BOT.button(ADD, user.to_string(), Button::primary("増やす"))?;
+    let button = cx.bot.button(ADD, user.to_string(), Button::primary("増やす"))?;
     cx.reply(format!("今は {now}"))
-        .components([BOT.row([button])])
+        .components([row([button])])
         .await?;
     Ok(())
 }

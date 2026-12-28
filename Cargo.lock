@@ -2750,7 +2750,7 @@ dependencies = [
 [[package]]
 name = "nekobus"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#48b6aba06e82629838aef1f68949b600147e4ef9"
+source = "git+https://github.com/Nekozuki0509/nekobus#b2b023d1b4349b946d8b65a228d5de348f74f1e1"
 dependencies = [
  "anyhow",
  "async-nats",
@@ -2766,7 +2766,7 @@ dependencies = [
 [[package]]
 name = "nekobus-db"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#48b6aba06e82629838aef1f68949b600147e4ef9"
+source = "git+https://github.com/Nekozuki0509/nekobus#b2b023d1b4349b946d8b65a228d5de348f74f1e1"
 dependencies = [
  "anyhow",
  "futures",
@@ -2780,7 +2780,7 @@ dependencies = [
 [[package]]
 name = "nekobus-db-macros"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#48b6aba06e82629838aef1f68949b600147e4ef9"
+source = "git+https://github.com/Nekozuki0509/nekobus#b2b023d1b4349b946d8b65a228d5de348f74f1e1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2790,7 +2790,7 @@ dependencies = [
 [[package]]
 name = "nekobus-state"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#48b6aba06e82629838aef1f68949b600147e4ef9"
+source = "git+https://github.com/Nekozuki0509/nekobus#b2b023d1b4349b946d8b65a228d5de348f74f1e1"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -2801,7 +2801,7 @@ dependencies = [
 [[package]]
 name = "nekocord"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekocord#dc5f38df6b40c4d1d0e31f108b65f945d1a18a4a"
+source = "git+https://github.com/Nekozuki0509/nekocord#c0b92d57fe55d8118d433ed1132c9382d0b8ae0d"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -3487,7 +3487,7 @@ dependencies = [
  "quinn-udp",
  "rustc-hash",
  "rustls 0.23.49",
- "socket2 0.5.10",
+ "socket2 0.6.7",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -3526,7 +3526,7 @@ dependencies = [
  "cfg_aliases",
  "libc",
  "once_cell",
- "socket2 0.5.10",
+ "socket2 0.6.7",
  "tracing",
  "windows-sys 0.61.2",
 ]
@@ -5175,7 +5175,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",

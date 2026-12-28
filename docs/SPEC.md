@@ -1,6 +1,6 @@
 # bots 構成仕様書
 
-2026-12-29 時点。`bots`(`331cb68`)、`nekobus`(`48b6aba`)、`nekocord`(`dc5f38d`)と、これまでの議論をもとにした。
+2026-12-29 時点。`bots`(`331cb68`)、`nekobus`(`b2b023d`)、`nekocord`(`c0b92d5`)と、これまでの議論をもとにした。
 「**案**」と付けた箇所は、この仕様書で提案する内容で、まだ決定していない。
 
 ## 1. 全体像
@@ -20,7 +20,7 @@ Discord ⇄ discord ⇄ NATS(JetStream) ⇄ 機能モジュール A, B, ...
 | `nekobus` | モジュール間通信(`Service` / `Ctx`) |
 | `nekobus-state` | メモリ上の状態(`Var`)と TOML の設定(`Shared`) |
 | `nekobus-db` | モジュール専用の DB 接続と、構造体で定義するテーブル |
-| `nekocord` | Discord ライブラリ(`BOT`、`Discord::host`) |
+| `nekocord` | Discord ライブラリ(`Bot`、`Discord::host`) |
 
 ## 2. レポジトリ構成
 
@@ -92,7 +92,7 @@ impl Rpc for GetCount {
 - `Service` の variant 名を変えると、通信名、DB 名、コマンドの先頭も変わる。
 - 通信の形式は MessagePack。serde の型ならそのまま使え、`serde_json::Value` や `flatten` も送れる。
 - 後から項目を足すときは `#[serde(default)]` を付ける(片方だけ先に更新しても読める)。
-- `Member`、`Message`、`Role`、`MemberRef`、イベントなどの `nekocord` の型は、そのまま渡して受け取り側で操作できる。受け取る側も `service.add(BOT)` が必要。`Cmd` と `Press` は渡せない。`Webhook` はトークンも一緒に渡る。
+- `Member`、`Message`、`Role`、`MemberRef`、イベントなどの `nekocord` の型は、そのまま渡して受け取り側で操作できる。受け取る側も `Bot::new(service)` で bot を作っておく。`Cmd` と `Press` は渡せない。`Webhook` はトークンも一緒に渡る。
 - DB の行の型は置かない。通信用の型とは分け、各モジュールの中に置く。
 
 ### 3.2 discord
@@ -150,17 +150,18 @@ crates/<module>/
 2. 設定ファイルを読む(誤りはここで止める)
 3. `db::DB.connect(PROJECT, service.name())` で DB に接続する。テーブルの定義もここで適用される
 4. `api.rs` の処理を登録する
-5. `BOT` にコマンドやイベントを登録してから、`service.add(BOT)`
+5. `let bot = Bot::new(service);` で bot を作り、コマンドやイベントを登録する
 
 Discord に関する決まり:
 
 - `nekocord` は `default-features = false` で使う(音声の実体は `discord` 側にある)。
-- `choose!`、`collect!`、`confirm` の待ち受けは、再起動すると消える。再起動後も動かすボタンは `BOT.component` を使う。
-- `nekocord` は接続役のサービス名を `discord` とみなす。`common::Service::Discord` の variant 名を変えるなら、各モジュールで `BOT.hosted_by(Service::Discord.name())` を `service.add(BOT)` より前に呼ぶ。
-- コマンドやボタンの処理から他のモジュールを呼ぶときは `cx.request(&型)`、イベントなどでは `BOT.request(&型)` を使う(`submit`、`publish`、`notify` も同じ)。
+- `bot` はコピーできる値なので、定期処理などには引数で渡す。処理の中では `cx.bot`、`press.bot`、`m.bot`(イベント)から取り出す。
+- `choose!`、`collect!`、`confirm` の待ち受けは、再起動すると消える。再起動後も動かすボタンは `bot.component` を使う。
+- `nekocord` は接続役のサービス名を `discord` とみなす。`common::Service::Discord` の variant 名を変えるなら、各モジュールで `Bot::new(service).hosted_by(Service::Discord.name())` とする。
+- コマンドやボタンの処理から他のモジュールを呼ぶときは `cx.request(&型)`、イベントでは `m.bot.request(&型)` を使う(`submit`、`publish`、`notify` も同じ)。
 - 使える人や場所は `.filter(..)`、`.include_*`、`.exclude_*` で絞る。コマンド、イベント、ボタン、待ち受けのどれでも同じ。
-- `BOT.component` の名前にはモジュール名を付けない(`nekocord` がサービス名を付ける)。
-- `BOT.component` では、押した人の権利と、今その操作をしてよいかを処理の中で確かめる。
+- `bot.component` の名前にはモジュール名を付けない(`nekocord` がサービス名を付ける)。
+- `bot.component` では、押した人の権利と、今その操作をしてよいかを処理の中で確かめる。
 - `discord` が止まっていても届けたい送信には `.queued()` を付ける(コマンドへの返信には使えない)。
 - 同じモジュールは1プロセスだけ動かす。
 
@@ -293,7 +294,7 @@ let top = COUNTERS.all().order_desc(Counter::COUNT).limit(10).await?;
 
 | 候補 | 元 | 先に考えること |
 | --- | --- | --- |
-| 人狼 | `jinnrou` | `BOT.component` と DB のトランザクションで足りる見込み |
+| 人狼 | `jinnrou` | `bot.component` と DB のトランザクションで足りる見込み |
 | 読み上げ | `tts-bot`、`Velodicord` | WAV は約20秒(24kHz・16bit・モノラルの場合)で1MBを超える。`play_bytes` ではなく、ファイルに書いて `play_file` にする |
 | Minecraft 連携 | `Velodicord` | Java 側から `nekobus` の形式(MessagePack と subject の名前、返信の包み方)に合わせるか、橋渡し役を置くか |
 | サーバー間の中継 | `bridge-bot` | 音声の中継は、`nekocord` が音声の受信を扱わないので、今のままではできない |

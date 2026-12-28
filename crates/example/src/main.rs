@@ -7,7 +7,7 @@ mod config;
 mod db;
 
 use common::{PROJECT, Service};
-use nekocord::BOT;
+use nekocord::Bot;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -20,8 +20,7 @@ async fn main() -> anyhow::Result<()> {
             db::DB.connect(PROJECT, service.name()).await?;
 
             api::register(service);
-            commands::register();
-            service.add(BOT); // BOT への登録は、この行より前に済ませる
+            commands::register(Bot::new(service));
             Ok(())
         })
         .await
