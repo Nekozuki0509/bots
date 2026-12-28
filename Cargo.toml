@@ -1,0 +1,26 @@
+[workspace.package]
+name = "bots"
+version = "0.1.0"
+edition = "2024"
+
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.dependencies]
+anyhow = "1.0.105"
+dotenv = "0.15.0"
+tokio = { version = "1.54.1", features = ["full"] }
+serde = { version = "1.0.229", features = ["derive"] }
+bytes = "1.12.2"
+
+async-nats = "0.53.0"
+futures = "0.3.34"
+postcard = { version = "1", features = ["alloc"] }
+
+surrealdb = "4.0.1"
+
+serenity = "0.12.5"
+songbird = "0.6.1"
+
+common = { path = "crates/common" }
