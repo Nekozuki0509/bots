@@ -77,6 +77,9 @@ mod tests {
         assert_eq!(add_count(&db, 1, 2).await?, 4);
         assert_eq!(get_count(&db, 1).await?, 4);
         assert_eq!(get_count(&db, 2).await?, 0);
+
+        apply_schema(&db).await?; // 定義を置き換えてもデータは残る
+        assert_eq!(get_count(&db, 1).await?, 4);
         Ok(())
     }
 }
