@@ -1,6 +1,6 @@
 # bots 構成仕様書
 
-2026-12-28 時点。`bots`(`3cea29f`)、`nekobus`(`b1f8841`)、`nekocord`(`c5ed1c3`)と、これまでの議論をもとにした。
+2026-12-28 時点。`bots`(`3cea29f`)、`nekobus`(`e0e07f3`)、`nekocord`(`faf9c25`)と、これまでの議論をもとにした。
 「**案**」と付けた箇所は、この仕様書で提案する内容で、まだ決定していない。
 
 ## 1. 全体像
@@ -19,7 +19,7 @@ Discord ⇄ discord ⇄ NATS(JetStream) ⇄ 機能モジュール A, B, ...
 | 機能モジュール | bot の処理。Discord の操作は `discord` に依頼する |
 | `nekobus` | モジュール間通信(`Service` / `Ctx`) |
 | `nekobus-state` | メモリ上の状態(`Var`)と TOML の設定(`Shared`) |
-| `nekobus-db` | モジュール専用の DB 接続。**追加作業中で、GitHub には未反映** |
+| `nekobus-db` | モジュール専用の DB 接続 |
 | `nekocord` | Discord ライブラリ(`BOT`、`Discord::host`) |
 
 ## 2. レポジトリ構成
@@ -45,7 +45,7 @@ bots/
 ```text
 <module> ─→ common, nekocord, nekobus, nekobus-db, nekobus-state
 discord  ─→ nekocord, nekobus
-common   ─→ serde
+common   ─→ serde(Discord の型を渡すなら nekocord も)
 ```
 
 - 機能モジュール同士は依存しない。呼び合うときは `common` の型を使って NATS を通す。
@@ -70,7 +70,9 @@ common/src/
 
 決まり:
 
-- 通信の形式は postcard なので、`serde_json::Value` など「中身を見て型を決める」データは使えない。
+- 通信の形式は MessagePack。serde の型ならそのまま使え、`serde_json::Value` や `flatten` も送れる。
+- 後から項目を足すときは `#[serde(default)]` を付ける(片方だけ先に更新しても読める)。
+- `Member`、`Message`、`Role`、`MemberRef`、イベントなどの `nekocord` の型は、そのまま渡して受け取り側で操作できる。受け取る側も `service.add(BOT)` が必要。`Cmd` と `Press` は渡せない。`Webhook` はトークンも一緒に渡る。
 - DB の行の型は置かない。通信用の型とは分け、各モジュールの中に置く。
 
 ### 3.2 discord
@@ -93,7 +95,6 @@ Discord との接続だけを担当する。機能の処理は書かない。
 ### 3.3 機能モジュール(共通の形)
 
 手本は `crates/example` と `common/src/example.rs`。`/example count` とボタンでカウンターを増やし、他のモジュールからは `get_count` で読める。
-`nekobus-db` が未反映なので、接続の処理だけは `db.rs` に仮で書いている。
 
 モジュール名は、次のすべてに同じものを使う。
 
@@ -171,7 +172,9 @@ SurrealDB をサーバーとして動かし、各モジュールが自分で直�
 
 ### 接続の設定
 
-作業中の `nekobus-db` は、次の環境変数を読む。反映後に名前が変わっていないか確認する。
+`nekobus_db::connect` は、次の環境変数を読む(設定ファイルから渡すなら `nekobus_db::Config`)。
+返るのは SurrealDB のクライアントそのもの。行の型に `SurrealValue` を derive するときは
+`#[surreal(crate = "nekobus_db::surrealdb::types")]` を付ける。
 
 | 環境変数 | 標準値 | bots での指定 |
 | --- | --- | --- |
@@ -202,11 +205,12 @@ SurrealDB をサーバーとして動かし、各モジュールが自分で直�
 
 1. `crates/db` を削除する
 2. `Cargo.toml` の依存を入れ替える
-   - 削除: `async-nats`、`bytes`、`futures`、`postcard`、`serenity`、`songbird`、`surrealdb`
-   - 追加: `nekobus`、`nekobus-state`、`nekocord`(いずれも git 依存)、`nekobus-db`(反映後)
+   - 削除: `async-nats`、`bytes`、`futures`、`postcard`、`serenity`、`songbird`
+   - `surrealdb` は、骨格のテスト(メモリ上の DB)用にだけ残し、版は `nekobus-db` に合わせる
+   - 追加: `nekobus`、`nekobus-state`、`nekobus-db`、`nekocord`(いずれも git 依存)
    - `nekobus` の git の指定は、`nekocord` 内の指定と同じ形にする(違うと別のクレート扱いになる)
    - `[workspace.package]` の `name` は Cargo が使わないキーなので消す
-3. `common` を 3.1 の形にする
+3. `common` を 3.1 の形にする(古い `nats.rs` は postcard なので、今の `nekobus` とは通信できない)
 4. `discord` を 3.2 の形にする
 5. `nekocord` の `VERIFY.md` に沿って、本物の Discord で確認する(まだ未確認)
 6. 最初の機能モジュールを 3.3 の形で作る
@@ -221,7 +225,7 @@ SurrealDB をサーバーとして動かし、各モジュールが自分で直�
 | --- | --- | --- |
 | 人狼 | `jinnrou` | `BOT.component` と DB のトランザクションで足りる見込み |
 | 読み上げ | `tts-bot`、`Velodicord` | WAV は約20秒(24kHz・16bit・モノラルの場合)で1MBを超える。`play_bytes` ではなく、ファイルに書いて `play_file` にする |
-| Minecraft 連携 | `Velodicord` | Java 側と話す形式。postcard は Java から扱いにくいので、JSON を受ける橋渡し役などが必要 |
+| Minecraft 連携 | `Velodicord` | Java 側から `nekobus` の形式(MessagePack と subject の名前、返信の包み方)に合わせるか、橋渡し役を置くか |
 | サーバー間の中継 | `bridge-bot` | 音声の中継は、`nekocord` が音声の受信を扱わないので、今のままではできない |
 | VC の自動作成 | `auto-voicechat-maker` | 特になし |
 

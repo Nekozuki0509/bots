@@ -3,25 +3,19 @@
 use std::sync::OnceLock;
 
 use anyhow::Context as _;
-use surrealdb::{
-    Surreal,
-    engine::any::{self, Any},
-    opt::auth::Database,
-    types::SurrealValue,
-};
-
-pub type Db = Surreal<Any>;
+use nekobus_db::{Db, surrealdb, surrealdb::types::SurrealValue};
 
 static DB: OnceLock<Db> = OnceLock::new();
 
 #[derive(SurrealValue)]
+#[surreal(crate = "nekobus_db::surrealdb::types")]
 struct Counter {
     count: u32,
 }
 
 /// 接続して、テーブル定義を適用する。
 pub async fn init(module: &str) -> anyhow::Result<()> {
-    let db = connect(module).await?;
+    let db = nekobus_db::connect(module).await?;
     apply_schema(&db).await?;
     DB.set(db).ok().context("DB は初期化済みです")
 }
@@ -30,26 +24,6 @@ pub async fn init(module: &str) -> anyhow::Result<()> {
 /// `init` より前に呼んだ場合。
 pub fn get() -> &'static Db {
     DB.get().expect("db::init を先に呼ぶ")
-}
-
-/// TODO: `nekobus-db` が反映されたら、`nekobus_db::connect(module)` に置き換える。
-async fn connect(module: &str) -> anyhow::Result<Db> {
-    let var = |name: &str, default: &str| std::env::var(name).unwrap_or_else(|_| default.into());
-    let url = var("NEKOBUS_DB_URL", "ws://127.0.0.1:8000");
-    let namespace = var("NEKOBUS_DB_NS", "bots");
-    let password = std::env::var("NEKOBUS_DB_PASSWORD")
-        .context("環境変数 NEKOBUS_DB_PASSWORD がありません")?;
-
-    let db = any::connect(url.as_str()).await?;
-    db.signin(Database {
-        namespace: namespace.clone(),
-        database: module.into(),
-        username: module.into(),
-        password,
-    })
-    .await?;
-    db.use_ns(namespace).use_db(module).await?;
-    Ok(db)
 }
 
 async fn apply_schema(db: &Db) -> anyhow::Result<()> {
@@ -93,7 +67,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn counts() -> anyhow::Result<()> {
-        let db = any::connect("mem://").await?;
+        let db = surrealdb::engine::any::connect("mem://").await?;
         db.use_ns("test").use_db("example").await?;
         apply_schema(&db).await?;
         apply_schema(&db).await?; // 再起動しても通る

@@ -8,9 +8,9 @@ anyhow.workspace = true
 dotenv.workspace = true
 serde.workspace = true
 tokio.workspace = true
-surrealdb.workspace = true
 
 nekobus.workspace = true
+nekobus-db.workspace = true
 nekobus-state.workspace = true
 nekocord.workspace = true
 

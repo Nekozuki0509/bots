@@ -18,7 +18,7 @@ async-nats = "0.53.0"
 futures = "0.3.34"
 postcard = { version = "1", features = ["alloc"] }
 
-surrealdb = "4.0.1"
+surrealdb = "4.1"
 
 serenity = "0.12.5"
 songbird = "0.6.1"
@@ -27,4 +27,5 @@ common = { path = "crates/common" }
 
 nekobus = { git = "https://github.com/Nekozuki0509/nekobus" }
 nekobus-state = { git = "https://github.com/Nekozuki0509/nekobus" }
+nekobus-db = { git = "https://github.com/Nekozuki0509/nekobus" }
 nekocord = { git = "https://github.com/Nekozuki0509/nekocord", default-features = false }
