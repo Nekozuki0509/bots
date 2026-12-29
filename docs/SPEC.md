@@ -1,6 +1,6 @@
 # bots 構成仕様書
 
-2026-12-29 時点。`bots`(`331cb68`)、`nekobus`(`b2b023d`)、`nekocord`(`c0b92d5`)と、これまでの議論をもとにした。
+2026-12-29 時点。`bots`(`331cb68`)、`nekobus`(`4bce5d8`)、`nekocord`(`c0b92d5`)と、これまでの議論をもとにした。
 「**案**」と付けた箇所は、この仕様書で提案する内容で、まだ決定していない。
 
 ## 1. 全体像
@@ -49,7 +49,7 @@ common   ─→ nekobus, serde, strum(Discord の型を渡すなら nekocord も
 ```
 
 - 機能モジュール同士は依存しない。呼び合うときは `common` の型を使って NATS を通す。
-- `common` が持つ処理は NATS につないで動かすこと(`Service::run`)だけ。機能の処理は置かない。
+- `common` が持つ処理は、NATS につないで動かすこと(`Service::run`)と、見せる型の簡単なメソッドだけ。機能の処理は置かない。
 
 ## 3. 各プロジェクトの仕様
 
@@ -61,10 +61,14 @@ common   ─→ nekobus, serde, strum(Discord の型を渡すなら nekocord も
 common/src/
 ├─ lib.rs
 ├─ service.rs      サービスの一覧(enum `Service`)と、つないで動かす `run`
-└─ types.rs        持ち主のいない共通の型(必要になったら作る)
+├─ types.rs        持ち主のいない共通の型(必要になったら作る)
+└─ <module>/       そのモジュールが他に見せる型
+   ├─ mod.rs       中身を `pub use` で並べる
+   ├─ rpc.rs       受け付ける操作(`Rpc`、`Job`)と、その返事
+   └─ event.rs     出すイベント
 ```
 
-各モジュールが見せる型は、そのモジュールの `crates/<module>/api.rs` に置く。`common/build.rs` がこれを集め、`common::<module>` として読み込む。クレート同士は依存しないので、互いに呼び合ってもよい。
+使う側は `common::<module>::GetBalance` のように書く。小さいモジュールは `<module>.rs` 1つでもよい。
 
 サービス名は enum、op 名と topic 名は送る型に結びつける。文字列は、この定義の1か所にしか書かない。
 
@@ -88,18 +92,42 @@ impl Rpc for GetCount {
 
 決まり:
 
-- 型は、受け付けるモジュール(イベントは出すモジュール)の `api.rs` に置く。2つ以上のモジュールが使い、持ち主を決められない型だけ `types.rs` に置く。
-- `api.rs` は `common` の一部としてコンパイルされる。`Service` は `crate::Service` と書き、使えるクレートは `common` の依存にあるものだけ。そのモジュールの `src` の中身は使えない。
-- 持ち主のモジュールも `mod` では読まず、`common::<module>` を使う(両方で読むと、同じ名前の別の型になる)。
-- 型の中身だけで済む処理は、`api.rs` に普通の `impl` で書く。DB などを使う処理と、行の型からの変換(`impl From<Account> for Balance`)は `src` に置く。
-- `api.rs` は後から足しても見つかる。何も見せないモジュールにも空の `api.rs` を置く(ないと、ビルドのたびに `common` から作り直す)。
-- `cargo fmt` は `api.rs` を整形しない。`rustfmt --edition 2024 crates/<module>/api.rs` で整形する。
+- 型は、受け付けるモジュール(イベントは出すモジュール)のフォルダに置く。2つ以上のモジュールが使い、持ち主を決められない型だけ `types.rs` に置く。
 - topic 名は全サービスで共通なので、`example.counted` のようにモジュール名を付ける。
 - `Service` の variant 名を変えると、通信名、DB 名、コマンドの先頭も変わる。
 - 通信の形式は MessagePack。serde の型ならそのまま使え、`serde_json::Value` や `flatten` も送れる。
 - 後から項目を足すときは `#[serde(default)]` を付ける(片方だけ先に更新しても読める)。
 - `Member`、`Message`、`Role`、`MemberRef`、イベントなどの `nekocord` の型は、そのまま渡して受け取り側で操作できる。受け取る側も `Bot::new(service)` で bot を作っておく。`Cmd` と `Press` は渡せない。`Webhook` はトークンも一緒に渡る。
 - DB の行の型は置かない。通信用の型とは分け、各モジュールの中に置く。
+
+処理の置き場所:
+
+| 処理 | 置き場所 |
+| --- | --- |
+| 型の中身だけで済むもの(`balance.can_borrow()` など) | `common/src/<module>/` に普通の `impl` |
+| 呼ぶ側の手間を減らすもの(`Balance::get(&ctx, user)` など) | `common/src/<module>/` に普通の `impl` |
+| DB などを使う、そのモジュール本来の処理 | `<module>/src` の行の型(`Account` など)に普通の `impl` |
+| 行の型から見せる型への変換 | 行の型に `#[derive(Share)]` |
+
+```rust
+#[record]
+#[derive(Debug, Clone, Default, Share)]
+#[share(Balance, can_borrow = |a| a.can_borrow())] // 変換先と、計算して入れる項目
+pub struct Account {
+    #[key]
+    pub user: u64,       // 同じ名前なら何も書かない
+    #[share(amount)]
+    pub balance: u64,    // 名前が違う
+    #[share(skip)]
+    pub memo: String,    // 見せない
+}
+
+service.serve(|_ctx, req: GetBalance| async move {
+    Ok(ACCOUNTS.get(req.user).await?.unwrap_or_default().into())
+});
+```
+
+片方にしかない項目があるとコンパイルエラーになるので、写し忘れや、内部の列が漏れることに気付ける。
 
 ### 3.2 discord
 
@@ -127,7 +155,7 @@ service.add(Discord::host(std::env::var("TOKEN")?).report_to(reports));
 
 ### 3.3 機能モジュール(共通の形)
 
-手本は `crates/example`。`/example count` とボタンでカウンターを増やし、他のモジュールからは `get_count` で読める。
+手本は `crates/example` と `common/src/example/`。`/example count` とボタンでカウンターを増やし、他のモジュールからは `get_count` で読める。
 
 モジュール名は、次のすべてに同じものを使う。
 
@@ -140,7 +168,6 @@ service.add(Discord::host(std::env::var("TOKEN")?).report_to(reports));
 ```text
 crates/<module>/
 ├─ Cargo.toml
-├─ api.rs            他のモジュールに見せる型(3.1)
 └─ src/
    ├─ main.rs        起動と組み立てだけ
    ├─ commands.rs    コマンド、イベント、ボタンや選択メニュー
