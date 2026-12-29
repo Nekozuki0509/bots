@@ -1,6 +1,6 @@
 # bots 構成仕様書
 
-2026-12-29 時点。`bots`(`331cb68`)、`nekobus`(`75131c6`)、`nekocord`(`c0b92d5`)と、これまでの議論をもとにした。
+2026-12-29 時点。`bots`(`331cb68`)、`nekobus`(`31f2fa3`)、`nekocord`(`c0b92d5`)と、これまでの議論をもとにした。
 「**案**」と付けた箇所は、この仕様書で提案する内容で、まだ決定していない。
 
 ## 1. 全体像
@@ -99,6 +99,9 @@ pub struct Counted { pub user_id: u64, pub count: u32 }
 決まり:
 
 - 型は、受け付けるモジュール(イベントは出すモジュール)のフォルダに置く。2つ以上のモジュールが使い、持ち主を決められない型だけ `types.rs` に置く。
+- 呼び出し元が原因で断ることは、返事の型に入れる(`#[rpc(Service::Bank -> Result<Account, Refusal>)]`)。操作ごとに理由が違うなら、`pub mod withdraw { pub struct Withdraw; pub enum Refusal }` のように `mod` でまとめる。
+- サービス側の問題(DB の失敗など)は `Err`(`?`)で返す。呼び出し元には `CallError::Internal(文章)` として届き、受けた側から管理者にも通知される。文章で処理を分けない。
+- `CallError::Timeout` は、実行されたかどうか分からない。お金の操作などを自動でやり直さない。
 - 送る型の名前を変えると通信名も変わる。使うモジュールをすべて更新する。未処理のジョブが残る場合などは、`#[job(Service::X, name = "..")]` で元の名前に固定する。
 - `Service` の variant 名を変えると、通信名、DB 名、コマンドの先頭も変わる。
 - 通信の形式は MessagePack。serde の型ならそのまま使え、`serde_json::Value` や `flatten` も送れる。

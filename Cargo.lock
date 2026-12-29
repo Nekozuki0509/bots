@@ -2750,7 +2750,7 @@ dependencies = [
 [[package]]
 name = "nekobus"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#75131c635a0d090e62cbcd7aa6fb316af283abc0"
+source = "git+https://github.com/Nekozuki0509/nekobus#31f2fa31f8616e2e872fa492e6684b7b67849995"
 dependencies = [
  "anyhow",
  "async-nats",
@@ -2767,7 +2767,7 @@ dependencies = [
 [[package]]
 name = "nekobus-db"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#75131c635a0d090e62cbcd7aa6fb316af283abc0"
+source = "git+https://github.com/Nekozuki0509/nekobus#31f2fa31f8616e2e872fa492e6684b7b67849995"
 dependencies = [
  "anyhow",
  "futures",
@@ -2781,7 +2781,7 @@ dependencies = [
 [[package]]
 name = "nekobus-db-macros"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#75131c635a0d090e62cbcd7aa6fb316af283abc0"
+source = "git+https://github.com/Nekozuki0509/nekobus#31f2fa31f8616e2e872fa492e6684b7b67849995"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2791,7 +2791,7 @@ dependencies = [
 [[package]]
 name = "nekobus-macros"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#75131c635a0d090e62cbcd7aa6fb316af283abc0"
+source = "git+https://github.com/Nekozuki0509/nekobus#31f2fa31f8616e2e872fa492e6684b7b67849995"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2801,7 +2801,7 @@ dependencies = [
 [[package]]
 name = "nekobus-state"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#75131c635a0d090e62cbcd7aa6fb316af283abc0"
+source = "git+https://github.com/Nekozuki0509/nekobus#31f2fa31f8616e2e872fa492e6684b7b67849995"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -3498,7 +3498,7 @@ dependencies = [
  "quinn-udp",
  "rustc-hash",
  "rustls 0.23.49",
- "socket2 0.5.10",
+ "socket2 0.6.7",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -3537,7 +3537,7 @@ dependencies = [
  "cfg_aliases",
  "libc",
  "once_cell",
- "socket2 0.5.10",
+ "socket2 0.6.7",
  "tracing",
  "windows-sys 0.61.2",
 ]
