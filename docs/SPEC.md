@@ -92,7 +92,7 @@ impl Rpc for GetCount {
 - `api.rs` は `common` の一部としてコンパイルされる。`Service` は `crate::Service` と書き、使えるクレートは `common` の依存にあるものだけ。そのモジュールの `src` の中身は使えない。
 - 持ち主のモジュールも `mod` では読まず、`common::<module>` を使う(両方で読むと、同じ名前の別の型になる)。
 - 型の中身だけで済む処理は、`api.rs` に普通の `impl` で書く。DB などを使う処理と、行の型からの変換(`impl From<Account> for Balance`)は `src` に置く。
-- 探し直すのは `common/src/service.rs` を変えたとき。すでにあるモジュールへ後から `api.rs` を足したら、`common/build.rs` か `service.rs` を保存し直す。
+- `api.rs` は後から足しても見つかる。何も見せないモジュールにも空の `api.rs` を置く(ないと、ビルドのたびに `common` から作り直す)。
 - `cargo fmt` は `api.rs` を整形しない。`rustfmt --edition 2024 crates/<module>/api.rs` で整形する。
 - topic 名は全サービスで共通なので、`example.counted` のようにモジュール名を付ける。
 - `Service` の variant 名を変えると、通信名、DB 名、コマンドの先頭も変わる。
