@@ -1,10 +1,10 @@
 //! 機能モジュールの骨格。`bots` の直下で `cargo run -p example`。
 //! 新しいモジュールは、このクレートをコピーして `example` を置き換える。
 
-mod api;
 mod commands;
 mod config;
 mod db;
+mod serve;
 
 use common::{PROJECT, Service};
 use nekocord::Bot;
@@ -19,7 +19,7 @@ async fn main() -> anyhow::Result<()> {
             config::CONFIG.load()?;
             db::DB.connect(PROJECT, service.name()).await?;
 
-            api::register(service);
+            serve::register(service);
             commands::register(Bot::new(service));
             Ok(())
         })

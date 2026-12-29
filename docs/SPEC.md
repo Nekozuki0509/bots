@@ -61,9 +61,10 @@ common   ─→ nekobus, serde, strum(Discord の型を渡すなら nekocord も
 common/src/
 ├─ lib.rs
 ├─ service.rs      サービスの一覧(enum `Service`)と、つないで動かす `run`
-├─ types.rs        持ち主のいない共通の型(必要になったら作る)
-└─ <module>.rs     そのモジュールが受け付ける要求と、出すイベント
+└─ types.rs        持ち主のいない共通の型(必要になったら作る)
 ```
+
+各モジュールが見せる型は、そのモジュールの `crates/<module>/api.rs` に置く。`common/build.rs` がこれを集め、`common::<module>` として読み込む。クレート同士は依存しないので、互いに呼び合ってもよい。
 
 サービス名は enum、op 名と topic 名は送る型に結びつける。文字列は、この定義の1か所にしか書かない。
 
@@ -87,7 +88,12 @@ impl Rpc for GetCount {
 
 決まり:
 
-- 型は、受け付けるモジュール(イベントは出すモジュール)のファイルに置く。2つ以上のモジュールが使い、持ち主を決められない型だけ `types.rs` に置く。
+- 型は、受け付けるモジュール(イベントは出すモジュール)の `api.rs` に置く。2つ以上のモジュールが使い、持ち主を決められない型だけ `types.rs` に置く。
+- `api.rs` は `common` の一部としてコンパイルされる。`Service` は `crate::Service` と書き、使えるクレートは `common` の依存にあるものだけ。そのモジュールの `src` の中身は使えない。
+- 持ち主のモジュールも `mod` では読まず、`common::<module>` を使う(両方で読むと、同じ名前の別の型になる)。
+- 型の中身だけで済む処理は、`api.rs` に普通の `impl` で書く。DB などを使う処理と、行の型からの変換(`impl From<Account> for Balance`)は `src` に置く。
+- 探し直すのは `common/src/service.rs` を変えたとき。すでにあるモジュールへ後から `api.rs` を足したら、`common/build.rs` か `service.rs` を保存し直す。
+- `cargo fmt` は `api.rs` を整形しない。`rustfmt --edition 2024 crates/<module>/api.rs` で整形する。
 - topic 名は全サービスで共通なので、`example.counted` のようにモジュール名を付ける。
 - `Service` の variant 名を変えると、通信名、DB 名、コマンドの先頭も変わる。
 - 通信の形式は MessagePack。serde の型ならそのまま使え、`serde_json::Value` や `flatten` も送れる。
@@ -121,7 +127,7 @@ service.add(Discord::host(std::env::var("TOKEN")?).report_to(reports));
 
 ### 3.3 機能モジュール(共通の形)
 
-手本は `crates/example` と `common/src/example.rs`。`/example count` とボタンでカウンターを増やし、他のモジュールからは `get_count` で読める。
+手本は `crates/example`。`/example count` とボタンでカウンターを増やし、他のモジュールからは `get_count` で読める。
 
 モジュール名は、次のすべてに同じものを使う。
 
@@ -134,10 +140,11 @@ service.add(Discord::host(std::env::var("TOKEN")?).report_to(reports));
 ```text
 crates/<module>/
 ├─ Cargo.toml
+├─ api.rs            他のモジュールに見せる型(3.1)
 └─ src/
    ├─ main.rs        起動と組み立てだけ
    ├─ commands.rs    コマンド、イベント、ボタンや選択メニュー
-   ├─ api.rs         他モジュールから呼ばれる処理
+   ├─ serve.rs       他モジュールから呼ばれる処理
    ├─ db.rs          行の型とテーブル
    └─ config.rs      設定と、メモリ上の状態
 ```
@@ -149,7 +156,7 @@ crates/<module>/
 1. 環境変数を読む
 2. 設定ファイルを読む(誤りはここで止める)
 3. `db::DB.connect(PROJECT, service.name())` で DB に接続する。テーブルの定義もここで適用される
-4. `api.rs` の処理を登録する
+4. `serve.rs` の処理を登録する
 5. `let bot = Bot::new(service);` で bot を作り、コマンドやイベントを登録する
 
 Discord に関する決まり:

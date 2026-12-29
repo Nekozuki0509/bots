@@ -1,4 +1,6 @@
-//! `example` モジュールが受け付ける操作。
+//! `example` が他のモジュールに見せる型。`common::example` として読み込まれる。
+//!
+//! ここは `common` の一部なので、`src` の中身は使えない。
 
 use nekobus::{Rpc, ServiceName};
 use serde::{Deserialize, Serialize};

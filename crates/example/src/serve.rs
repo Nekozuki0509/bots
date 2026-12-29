@@ -1,4 +1,4 @@
-//! 他のモジュールから呼ばれる処理。型は `common::example` に置く。
+//! 他のモジュールから呼ばれる処理。型は `../api.rs` にあり、`common::example` として使う。
 
 use common::example::{Count, GetCount};
 use nekobus::Service;
