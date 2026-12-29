@@ -6,10 +6,9 @@ use nekobus_db::{Database, Table, record};
 
 #[record]
 #[derive(Debug, Clone, Default, Share)]
-#[share(Count)] // 他のモジュールに見せる型
+#[share(Count)] // 他のモジュールに見せる型。ここにない項目は渡らない
 pub struct Counter {
     #[key]
-    #[share(skip)]
     pub user: u64,
     pub count: u32,
 }

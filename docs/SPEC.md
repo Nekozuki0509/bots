@@ -1,6 +1,6 @@
 # bots 構成仕様書
 
-2026-12-29 時点。`bots`(`331cb68`)、`nekobus`(`4bce5d8`)、`nekocord`(`c0b92d5`)と、これまでの議論をもとにした。
+2026-12-29 時点。`bots`(`331cb68`)、`nekobus`(`89e1e3e`)、`nekocord`(`c0b92d5`)と、これまでの議論をもとにした。
 「**案**」と付けた箇所は、この仕様書で提案する内容で、まだ決定していない。
 
 ## 1. 全体像
@@ -107,7 +107,7 @@ impl Rpc for GetCount {
 | 型の中身だけで済むもの(`balance.can_borrow()` など) | `common/src/<module>/` に普通の `impl` |
 | 呼ぶ側の手間を減らすもの(`Balance::get(&ctx, user)` など) | `common/src/<module>/` に普通の `impl` |
 | DB などを使う、そのモジュール本来の処理 | `<module>/src` の行の型(`Account` など)に普通の `impl` |
-| 行の型から見せる型への変換 | 行の型に `#[derive(Share)]` |
+| 行の型から見せる型への変換 | 見せる型に `#[derive(Shared)]`、行の型に `#[derive(Share)]` |
 
 ```rust
 #[record]
@@ -118,8 +118,7 @@ pub struct Account {
     pub user: u64,       // 同じ名前なら何も書かない
     #[share(amount)]
     pub balance: u64,    // 名前が違う
-    #[share(skip)]
-    pub memo: String,    // 見せない
+    pub memo: String,    // Balance にないので渡らない
 }
 
 service.serve(|_ctx, req: GetBalance| async move {
@@ -127,7 +126,7 @@ service.serve(|_ctx, req: GetBalance| async move {
 });
 ```
 
-片方にしかない項目があるとコンパイルエラーになるので、写し忘れや、内部の列が漏れることに気付ける。
+見せる型の項目を埋められないとコンパイルエラーになる。同じ名前でも渡したくない項目には `#[share(skip)]` を付ける。
 
 ### 3.2 discord
 

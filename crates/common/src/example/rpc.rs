@@ -1,6 +1,6 @@
 //! `ctx.request` で呼べる操作。
 
-use nekobus::{Rpc, ServiceName};
+use nekobus::{Rpc, ServiceName, Shared};
 use serde::{Deserialize, Serialize};
 
 use crate::Service;
@@ -11,7 +11,7 @@ pub struct GetCount {
     pub user_id: u64,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Shared)]
 pub struct Count {
     pub count: u32,
 }
