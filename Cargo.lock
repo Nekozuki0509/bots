@@ -2750,7 +2750,7 @@ dependencies = [
 [[package]]
 name = "nekobus"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#31f2fa31f8616e2e872fa492e6684b7b67849995"
+source = "git+https://github.com/Nekozuki0509/nekobus#4386fea7b21f902f5b65aab561584c24ce9d1131"
 dependencies = [
  "anyhow",
  "async-nats",
@@ -2767,12 +2767,14 @@ dependencies = [
 [[package]]
 name = "nekobus-db"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#31f2fa31f8616e2e872fa492e6684b7b67849995"
+source = "git+https://github.com/Nekozuki0509/nekobus#4386fea7b21f902f5b65aab561584c24ce9d1131"
 dependencies = [
  "anyhow",
  "futures",
+ "nekobus",
  "nekobus-db-macros",
  "serde",
+ "serde_json",
  "surrealdb",
  "tokio",
  "tracing",
@@ -2781,7 +2783,7 @@ dependencies = [
 [[package]]
 name = "nekobus-db-macros"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#31f2fa31f8616e2e872fa492e6684b7b67849995"
+source = "git+https://github.com/Nekozuki0509/nekobus#4386fea7b21f902f5b65aab561584c24ce9d1131"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2791,7 +2793,7 @@ dependencies = [
 [[package]]
 name = "nekobus-macros"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#31f2fa31f8616e2e872fa492e6684b7b67849995"
+source = "git+https://github.com/Nekozuki0509/nekobus#4386fea7b21f902f5b65aab561584c24ce9d1131"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2801,7 +2803,7 @@ dependencies = [
 [[package]]
 name = "nekobus-state"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#31f2fa31f8616e2e872fa492e6684b7b67849995"
+source = "git+https://github.com/Nekozuki0509/nekobus#4386fea7b21f902f5b65aab561584c24ce9d1131"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -2812,7 +2814,7 @@ dependencies = [
 [[package]]
 name = "nekocord"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekocord#c0b92d57fe55d8118d433ed1132c9382d0b8ae0d"
+source = "git+https://github.com/Nekozuki0509/nekocord#7121fd39ff0cb44b91f0e8614cc067ff5cb74208"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -3498,7 +3500,7 @@ dependencies = [
  "quinn-udp",
  "rustc-hash",
  "rustls 0.23.49",
- "socket2 0.6.7",
+ "socket2 0.5.10",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -3537,7 +3539,7 @@ dependencies = [
  "cfg_aliases",
  "libc",
  "once_cell",
- "socket2 0.6.7",
+ "socket2 0.5.10",
  "tracing",
  "windows-sys 0.61.2",
 ]
