@@ -1,6 +1,6 @@
 # bots 構成仕様書
 
-2026-12-29 時点。`bots`(`331cb68`)、`nekobus`(`89e1e3e`)、`nekocord`(`c0b92d5`)と、これまでの議論をもとにした。
+2026-12-29 時点。`bots`(`331cb68`)、`nekobus`(`75131c6`)、`nekocord`(`c0b92d5`)と、これまでの議論をもとにした。
 「**案**」と付けた箇所は、この仕様書で提案する内容で、まだ決定していない。
 
 ## 1. 全体像
@@ -70,30 +70,36 @@ common/src/
 
 使う側は `common::<module>::GetBalance` のように書く。小さいモジュールは `<module>.rs` 1つでもよい。
 
-サービス名は enum、op 名と topic 名は送る型に結びつける。文字列は、この定義の1か所にしか書かない。
+サービス名は enum、op 名と topic 名は送る型に結びつける。通信名は型名から決まるので、文字列は書かない(`GetCount` → `get_count`)。
 
 ```rust
 #[derive(Clone, Copy, strum::IntoStaticStr)]
 #[strum(serialize_all = "snake_case")]
 pub enum Service { Discord, Example }
 
-impl Rpc for GetCount {
-    const SERVICE: &'static dyn ServiceName = &Service::Example;
-    const OP: &'static str = "get_count";
-    type Res = Count;
-}
+#[derive(Serialize, Deserialize, Rpc)]
+#[rpc(Service::Example -> Count)] // 返事がなければ `-> ..` を省く
+pub struct GetCount { pub user_id: u64 }
+
+#[derive(Serialize, Deserialize, Job)]
+#[job(Service::Example)]
+pub struct ResetCount { pub user_id: u64 }
+
+#[derive(Serialize, Deserialize, Event)]
+#[event(Service::Example)] // topic は example.counted
+pub struct Counted { pub user_id: u64, pub count: u32 }
 ```
 
-| 送る型に付ける trait | 書くもの | 送る側 / 受ける側 |
-| --- | --- | --- |
-| `Rpc` | `SERVICE`、`OP`、`Res` | `ctx.request` / `service.serve` |
-| `Job` | `SERVICE`、`OP` | `ctx.submit` / `service.serve_job` |
-| `Event` | `TOPIC`、`DURABLE`(省略すると false) | `ctx.publish` / `service.subscribe` |
+| 種類 | 用途 | 相手が止まっているとき | 送る側 / 受ける側 |
+| --- | --- | --- | --- |
+| `Rpc` | 聞く、頼んで結果を見る | すぐエラー | `ctx.request` / `service.serve` |
+| `Job` | 後ででも確実にやってもらう(2回届くことがある) | 起動後に届く | `ctx.submit` / `service.serve_job` |
+| `Event` | 起きたことを、聞いている全員に知らせる | 届かない(`#[event(Service::X, durable)]` なら起動後に届く) | `ctx.publish` / `service.subscribe` |
 
 決まり:
 
 - 型は、受け付けるモジュール(イベントは出すモジュール)のフォルダに置く。2つ以上のモジュールが使い、持ち主を決められない型だけ `types.rs` に置く。
-- topic 名は全サービスで共通なので、`example.counted` のようにモジュール名を付ける。
+- 送る型の名前を変えると通信名も変わる。使うモジュールをすべて更新する。未処理のジョブが残る場合などは、`#[job(Service::X, name = "..")]` で元の名前に固定する。
 - `Service` の variant 名を変えると、通信名、DB 名、コマンドの先頭も変わる。
 - 通信の形式は MessagePack。serde の型ならそのまま使え、`serde_json::Value` や `flatten` も送れる。
 - 後から項目を足すときは `#[serde(default)]` を付ける(片方だけ先に更新しても読める)。
