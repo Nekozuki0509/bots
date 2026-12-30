@@ -1,6 +1,6 @@
 # bots 構成仕様書
 
-2026-12-30 時点。`bots`(`331cb68`)、`nekobus`(`72d4dce`)、`nekocord`(`5fce217`)と、これまでの議論をもとにした。
+2026-12-30 時点。`bots`(`331cb68`)、`nekobus`(`bc2f9c9`)、`nekocord`(`5fce217`)と、これまでの議論をもとにした。
 「**案**」と付けた箇所は、この仕様書で提案する内容で、まだ決定していない。
 
 ## 1. 全体像
@@ -245,7 +245,7 @@ SurrealDB をサーバーとして動かし、各モジュールが自分で直�
 
 - DB ユーザーはモジュールごとに、そのデータベース専用で作る(`DEFINE USER ... ON DATABASE`、ロールは `EDITOR`)。
 - 他のモジュールのデータは、読み書きとも NATS で管轄モジュールに依頼する。
-- 他のモジュールのデータをまとめて変えるときは、`ctx.transaction([Service::Bank, Service::Shop], async |tx| { tx.request(&..).await?; .. })` を使う。使わせる操作は、持ち主のモジュールが `service.serve_tx(&DB, withdraw)` で登録する。
+- 他のモジュールのデータをまとめて変えるときは、`ctx.transaction([Service::Bank, Service::Shop], async |tx| { tx.request(&..).await?; .. })` を使う。使わせる操作は、持ち主のモジュールが `service.serve_tx(&DB, withdraw)` で登録する。処理は `async fn withdraw(tx: &Tx, req: Withdraw) -> Answer<Account, Refusal>` と書き、DB の型のまま返す(`serve_tx` が `common` の型に変換する)。
   - 起こり得る失敗を `#[derive(TxError)] enum BuyError { Withdraw(withdraw::Refusal), Give(give_item::Refusal), Internal(anyhow::Error) }` のように並べ、`Result<(), BuyError>` で受けて `match` で分ける。断る理由が1種類なら `Answer<T, Refusal>` で受ける。
   - 1つでも失敗するか断られると、全部取り消される。中で返信などをしない(やり直すことがある)。
   - 2つ以上のモジュールを使う間は、そのモジュールへの他の書き込みが待つので、短く済ませる。
