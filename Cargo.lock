@@ -2750,7 +2750,7 @@ dependencies = [
 [[package]]
 name = "nekobus"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#bc2f9c9e514a875a14fe0e518262d8764bf44701"
+source = "git+https://github.com/Nekozuki0509/nekobus#0e45ea250f269e2e9eb557383a66acba81fb4d47"
 dependencies = [
  "anyhow",
  "async-nats",
@@ -2758,6 +2758,7 @@ dependencies = [
  "futures",
  "nekobus-macros",
  "rmp-serde",
+ "rustls 0.23.49",
  "serde",
  "tokio",
  "tracing",
@@ -2767,7 +2768,7 @@ dependencies = [
 [[package]]
 name = "nekobus-db"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#bc2f9c9e514a875a14fe0e518262d8764bf44701"
+source = "git+https://github.com/Nekozuki0509/nekobus#0e45ea250f269e2e9eb557383a66acba81fb4d47"
 dependencies = [
  "anyhow",
  "futures",
@@ -2783,7 +2784,7 @@ dependencies = [
 [[package]]
 name = "nekobus-db-macros"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#bc2f9c9e514a875a14fe0e518262d8764bf44701"
+source = "git+https://github.com/Nekozuki0509/nekobus#0e45ea250f269e2e9eb557383a66acba81fb4d47"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2793,7 +2794,7 @@ dependencies = [
 [[package]]
 name = "nekobus-macros"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#bc2f9c9e514a875a14fe0e518262d8764bf44701"
+source = "git+https://github.com/Nekozuki0509/nekobus#0e45ea250f269e2e9eb557383a66acba81fb4d47"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2803,7 +2804,7 @@ dependencies = [
 [[package]]
 name = "nekobus-state"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekobus#bc2f9c9e514a875a14fe0e518262d8764bf44701"
+source = "git+https://github.com/Nekozuki0509/nekobus#0e45ea250f269e2e9eb557383a66acba81fb4d47"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -3500,7 +3501,7 @@ dependencies = [
  "quinn-udp",
  "rustc-hash",
  "rustls 0.23.49",
- "socket2 0.6.7",
+ "socket2 0.5.10",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -3539,7 +3540,7 @@ dependencies = [
  "cfg_aliases",
  "libc",
  "once_cell",
- "socket2 0.6.7",
+ "socket2 0.5.10",
  "tracing",
  "windows-sys 0.61.2",
 ]
