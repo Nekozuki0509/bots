@@ -1,0 +1,15 @@
+[package]
+name = "bank"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow.workspace = true
+dotenv.workspace = true
+tokio.workspace = true
+
+nekobus.workspace = true
+nekobus-db.workspace = true
+nekocord.workspace = true
+
+common.workspace = true
