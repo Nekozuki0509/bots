@@ -1,6 +1,6 @@
 # bots 構成仕様書
 
-2026-12-29 時点。`bots`(`331cb68`)、`nekobus`(`6b3a26b`)、`nekocord`(`5fce217`)と、これまでの議論をもとにした。
+2026-12-30 時点。`bots`(`331cb68`)、`nekobus`(`72d4dce`)、`nekocord`(`5fce217`)と、これまでの議論をもとにした。
 「**案**」と付けた箇所は、この仕様書で提案する内容で、まだ決定していない。
 
 ## 1. 全体像
@@ -99,7 +99,7 @@ pub struct Counted { pub user_id: u64, pub count: u32 }
 決まり:
 
 - 型は、受け付けるモジュール(イベントは出すモジュール)のフォルダに置く。2つ以上のモジュールが使い、持ち主を決められない型だけ `types.rs` に置く。
-- 呼び出し元が原因で断ることは、返事の型に入れる(`#[rpc(Service::Bank -> Result<Account, Refusal>)]`)。`Refusal` には `#[derive(nekobus::Refusal)]` を付ける。文章は持たせず、どう伝えるかは頼んだ側が決める。操作ごとに理由が違うなら、`pub mod withdraw { pub struct Withdraw; pub enum Refusal }` のように `mod` でまとめる。
+- 呼び出し元が原因で断ることは、返事の型に入れる(`#[rpc(Service::Bank -> Result<Account, Refusal>)]`)。`Refusal` には `#[derive(nekobus::Refusal)]` を付ける。断るときは、derive が作る小文字の関数を使う(`Err(Refusal::not_found(&req.id))`)。文章は持たせず、どう伝えるかは頼んだ側が決める。操作ごとに理由が違うなら、`pub mod withdraw { pub struct Withdraw; pub enum Refusal }` のように `mod` でまとめる。
 - 受ける側は `Answer<Account, Refusal>` を返す(断らない操作は `anyhow::Result<Account>`)。断るときも内部の問題(DB の失敗など)も `Err`(`?`)で返す。断る理由は型付きで(`Ok(Err(refusal))`)、それ以外は `CallError::Internal(文章)` として届き、内部の問題は受けた側から管理者にも通知される。文章で処理を分けない。
 - `CallError::Timeout` は、実行されたかどうか分からない。お金の操作などを自動でやり直さない。
 - 送る型の名前を変えると通信名も変わる。使うモジュールをすべて更新する。未処理のジョブが残る場合などは、`#[job(Service::X, name = "..")]` で元の名前に固定する。
