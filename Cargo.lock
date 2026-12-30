@@ -2815,7 +2815,7 @@ dependencies = [
 [[package]]
 name = "nekocord"
 version = "0.1.0"
-source = "git+https://github.com/Nekozuki0509/nekocord#5fce217b4f6730b4d72f89a40dfe9c856cd76f95"
+source = "git+https://github.com/Nekozuki0509/nekocord#2539b2ab9fbc610dd6be82e8817504246c2350c0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -5189,7 +5189,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.4",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
