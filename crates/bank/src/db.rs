@@ -5,9 +5,9 @@ use common::{
 use nekobus::{Answer, Service, Share};
 use nekobus_db::{Database, ServeTx, Table, Tx, record};
 
+pub const DEBT_RATE: u64 = 110;
 const INIT_BALANCE: u64 = 10_000;
-const MAX_DEBT: u64 = 30_000;
-const DEBT_RATE: u64 = 110;
+const MAX_DEBT: u64 = 33_000;
 
 static DB: Database = Database::new().table::<Account>();
 static ACCOUNTS: Table<Account> = Table::new(&DB);
@@ -97,6 +97,8 @@ async fn repay(tx: &Tx, req: Repay) -> Answer<Account, Refusal> {
     let mut account = get_account(tx, GetAccount { id: req.id.clone() }).await?;
     if account.debt < req.amount {
         Err(Refusal::over_payment(account.debt))
+    } else if account.balance < req.amount {
+        Err(Refusal::not_enough_balance(account.balance))
     } else {
         account.balance -= req.amount;
         account.debt -= req.amount;
