@@ -97,6 +97,8 @@ async fn repay(tx: &Tx, req: Repay) -> Answer<Account, Refusal> {
     let mut account = get_account(tx, GetAccount { id: req.id.clone() }).await?;
     if account.debt < req.amount {
         Err(Refusal::over_payment(account.debt))
+    } else if account.balance < req.amount {
+        Err(Refusal::not_enough_balance(account.balance))
     } else {
         account.balance -= req.amount;
         account.debt -= req.amount;
